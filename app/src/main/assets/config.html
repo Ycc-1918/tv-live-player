@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>电视直播 · 直播源配置</title>
+<style>
+  :root {
+    --bg: #080c15;
+    --card: #121a2a;
+    --card-2: #0e1523;
+    --line: rgba(255, 255, 255, 0.10);
+    --text: #e8eef7;
+    --muted: #93a4bd;
+    --accent: #4da3ff;
+    --accent-2: #72c0ff;
+    --ok-bg: rgba(34, 197, 94, 0.14);
+    --ok-line: rgba(34, 197, 94, 0.45);
+    --err-bg: rgba(239, 68, 68, 0.14);
+    --err-line: rgba(239, 68, 68, 0.5);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 500px at 50% -10%, #16284a 0%, var(--bg) 55%) no-repeat, var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 26px 16px 48px; }
+  header { display: flex; align-items: center; gap: 14px; margin: 4px 0 20px; }
+  .logo {
+    width: 52px; height: 52px; flex: 0 0 auto; border-radius: 14px;
+    background: linear-gradient(135deg, #2f7df6, #4dc3ff);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 700; color: #fff;
+    box-shadow: 0 8px 24px rgba(45, 128, 255, 0.35);
+  }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; margin-bottom: 16px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  }
+  .card h2 { font-size: 17px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .step {
+    display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center;
+    border-radius: 7px; background: rgba(77, 163, 255, 0.18); color: var(--accent-2);
+    font-size: 13px; font-weight: 700; flex: 0 0 auto;
+  }
+  .hint { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
+  textarea, input[type="text"] {
+    width: 100%; background: var(--card-2); color: var(--text);
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px;
+    padding: 12px 13px; font-size: 15px; outline: none;
+    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  }
+  textarea { min-height: 150px; resize: vertical; line-height: 1.45; }
+  textarea:focus, input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(77, 163, 255, 0.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+  button, .file-btn {
+    appearance: none; border: 0; cursor: pointer; border-radius: 10px;
+    font-size: 15px; font-weight: 600; padding: 12px 18px; min-height: 46px;
+    color: #fff; background: linear-gradient(135deg, #2f7df6, #4aa9ff);
+    text-align: center; display: inline-flex; align-items: center; justify-content: center;
+    transition: opacity 0.15s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:active, .file-btn:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.ghost {
+    background: rgba(255, 255, 255, 0.06); color: #cdd9ea;
+    border: 1px solid var(--line); font-weight: 500;
+  }
+  button.danger {
+    background: rgba(239, 68, 68, 0.12); color: #ff9c9c;
+    border: 1px solid rgba(239, 68, 68, 0.38); font-weight: 500;
+  }
+  .file-btn { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); color: #cdd9ea; font-weight: 500; }
+  input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .filename { color: var(--muted); font-size: 13px; word-break: break-all; }
+  #status {
+    border-radius: 12px; padding: 13px 15px; font-size: 14px; margin-bottom: 16px;
+    background: rgba(77, 163, 255, 0.10); border: 1px solid rgba(77, 163, 255, 0.32);
+    color: #cfe7ff; display: none; white-space: pre-wrap; word-break: break-word;
+  }
+  #status.ok { background: var(--ok-bg); border-color: var(--ok-line); color: #b8f5cc; }
+  #status.err { background: var(--err-bg); border-color: var(--err-line); color: #ffc1c1; }
+  #status.loading { background: rgba(77, 163, 255, 0.10); border-color: rgba(77, 163, 255, 0.32); color: #cfe7ff; }
+  .help { font-size: 13px; color: var(--muted); }
+  .help code {
+    background: rgba(255, 255, 255, 0.07); padding: 1px 5px; border-radius: 5px;
+    font-family: ui-monospace, Consolas, monospace; color: #c7dcf5;
+  }
+  .help ul { margin: 8px 0 0; padding-left: 20px; }
+  .help li { margin: 4px 0; }
+  .clear-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .clear-row .hint { margin: 0; }
+  footer { text-align: center; color: #6f819b; font-size: 12px; margin-top: 18px; line-height: 1.8; }
+  @media (max-width: 480px) {
+    .wrap { padding: 18px 12px 36px; }
+    h1 { font-size: 19px; }
+    .card { padding: 15px; border-radius: 14px; }
+    .row button { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">TV</div>
+    <div>
+      <h1>电视直播 · 直播源配置</h1>
+      <div class="sub">手机 / 电脑与电视在同一局域网时，可在这里把直播源发给电视</div>
+    </div>
+  </header>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section class="card">
+    <h2><span class="step">1</span>粘贴 M3U 频道清单</h2>
+    <p class="hint">支持标准 <code>#EXTINF</code> + 频道地址；可以直接粘贴，也可以从文件读取（UTF-8 或 GBK 编码均可）。</p>
+    <textarea id="m3uText" spellcheck="false" placeholder="#EXTINF:-1 group-title=&quot;央视&quot;,CCTV-1 综合&#10;http://192.168.1.10:8080/000000000000000000000000000001&#10;&#10;#EXTINF:-1 group-title=&quot;卫视&quot;,湖南卫视&#10;rtp://239.0.0.1:5000"></textarea>
+    <div class="row">
+      <input type="file" id="fileInput" accept=".m3u,.m3u8,.txt,text/plain,application/vnd.apple.mpegurl,audio/x-mpegurl">
+      <label class="file-btn" for="fileInput" id="fileLabel">选择 M3U 文件</label>
+      <span class="filename" id="fileName">未选择文件</span>
+    </div>
+    <div class="row">
+      <button type="button" id="btnM3u">保存并发给电视</button>
+      <button type="button" class="ghost" id="btnPasteClear">清空输入框</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span>使用订阅地址</h2>
+    <p class="hint">填写 http/https 开头的 M3U 订阅地址，电视会自己下载并解析；单个 HLS（.m3u8）直播地址可以直接填在电视的“设置”里。</p>
+    <input type="text" id="urlInput" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://example.com/live.m3u">
+    <div class="row">
+      <button type="button" id="btnUrl">读取并保存订阅地址</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="clear-row">
+      <p class="hint">清空后电视会停止播放并回到首次引导页，需要重新导入源。</p>
+      <button type="button" class="danger" id="btnClear">清空电视上的直播源</button>
+    </div>
+  </section>
+
+  <section class="card help">
+    <h2 style="font-size:15px;">小提示</h2>
+    <ul>
+      <li>保存成功后电视会自动换源并开始播放，可以关闭本页；</li>
+      <li>配置网页由电视直接提供，不经过外部服务器；请保持电视上的应用在前台运行；</li>
+      <li>如果电视提示无法播放组播源，通常需要电视网口接入 IPTV 组播网络，或在路由器 / 光猫上启用 IGMP 组播代理；</li>
+      <li>组播地址示例：<code>rtp://239.0.0.1:5000</code>，保存时会自动补全为 <code>rtp://@239.0.0.1:5000</code>；</li>
+      <li>M3U 内容应包含频道名和地址；单个 HLS 播放列表不是频道清单，不能直接粘贴到这里。</li>
+    </ul>
+  </section>
+
+  <footer>电视直播 · 局域网配置页<br>保存后可在电视上按“返回”关闭设置，或按数字键换台</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var MAX_BYTES = 10 * 1024 * 1024;
+  var statusEl = document.getElementById('status');
+  var m3uText = document.getElementById('m3uText');
+  var fileInput = document.getElementById('fileInput');
+  var fileLabel = document.getElementById('fileLabel');
+  var fileName = document.getElementById('fileName');
+  var urlInput = document.getElementById('urlInput');
+  var btnM3u = document.getElementById('btnM3u');
+  var btnUrl = document.getElementById('btnUrl');
+  var btnClear = document.getElementById('btnClear');
+  var btnPasteClear = document.getElementById('btnPasteClear');
+  var busy = false;
+
+  function showStatus(message, kind) {
+    statusEl.textContent = message;
+    statusEl.className = kind || '';
+    statusEl.style.display = 'block';
+  }
+
+  function setBusy(value) {
+    busy = value;
+    btnM3u.disabled = value;
+    btnUrl.disabled = value;
+    btnClear.disabled = value;
+    btnPasteClear.disabled = value;
+    fileInput.disabled = value;
+    fileLabel.style.opacity = value ? '0.45' : '1';
+    fileLabel.style.pointerEvents = value ? 'none' : 'auto';
+  }
+
+  function errorMessage(err) {
+    if (!err) return '未知错误';
+    if (err.name === 'TypeError' && /fetch|network/i.test(String(err.message))) {
+      return '无法连接电视：请确认地址正确、电视上的应用正在运行，并且手机 / 电脑与电视在同一网络';
+    }
+    return err.message || String(err);
+  }
+
+  function post(path, body, onDone) {
+    if (busy) return;
+    setBusy(true);
+    showStatus('正在发送到电视…', 'loading');
+    fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: body,
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error('电视返回了无法识别的响应（HTTP ' + res.status + '）');
+        }
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || ('保存失败（HTTP ' + res.status + '）'));
+        }
+        return data;
+      });
+    }).then(function (data) {
+      if (onDone) onDone(data);
+    }).catch(function (err) {
+      showStatus('保存失败：' + errorMessage(err), 'err');
+    }).then(function () {
+      setBusy(false);
+    });
+  }
+
+  function decodeBuffer(buffer) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch (e) {
+      try {
+        return new TextDecoder('gb18030').decode(buffer);
+      } catch (e2) {
+        return new TextDecoder('utf-8').decode(buffer);
+      }
+    }
+  }
+
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      fileName.textContent = '未选择文件';
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      fileName.textContent = file.name;
+      showStatus('文件超过 10MB 限制，请换一个更小的 M3U 文件', 'err');
+      fileInput.value = '';
+      return;
+    }
+    fileName.textContent = '正在读取 ' + file.name + '…';
+    file.arrayBuffer().then(function (buffer) {
+      m3uText.value = decodeBuffer(buffer);
+      fileName.textContent = file.name + '（' + file.size + ' 字节）';
+      showStatus('已读取文件，请点击“保存并发给电视”', '');
+      var pasteCan = m3uText.value.length > 0;
+      if (!pasteCan) btnM3u.disabled = true;
+    }).catch(function (err) {
+      fileName.textContent = file.name;
+      showStatus('读取文件失败：' + errorMessage(err), 'err');
+    });
+  });
+
+  btnPasteClear.addEventListener('click', function () {
+    m3uText.value = '';
+    fileInput.value = '';
+    fileName.textContent = '未选择文件';
+    var hasError = statusEl.className === 'err';
+    if (!hasError) statusEl.style.display = 'none';
+  });
+
+  btnM3u.addEventListener('click', function () {
+    var text = m3uText.value;
+    if (!text || !text.trim()) {
+      showStatus('请先粘贴 M3U 内容或选择一个 M3U 文件', 'err');
+      return;
+    }
+    try {
+      if (new TextEncoder().encode(text).length > MAX_BYTES) {
+        showStatus('内容超过 10MB 限制', 'err');
+        return;
+      }
+    } catch (e) { /* 忽略不支持 TextEncoder 的旧浏览器，由服务端再校验 */ }
+    post('/api/m3u', text, function (data) {
+      showStatus('已保存：' + data.channels + ' 个频道，' + (data.groups || 0)
+        + ' 个分组。电视已自动换源，现在可以回到电视观看。', 'ok');
+    });
+  });
+
+  btnUrl.addEventListener('click', function () {
+    var url = urlInput.value.trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      showStatus('请输入单行 http:// 或 https:// 开头的订阅地址', 'err');
+      return;
+    }
+    if (url.length > 4096) {
+      showStatus('订阅地址过长', 'err');
+      return;
+    }
+    post('/api/url', url, function (data) {
+      showStatus('已读取并保存：' + data.channels + ' 个频道，' + (data.groups || 0)
+        + ' 个分组。电视已自动换源，现在可以回到电视观看。', 'ok');
+    });
+  });
+
+  btnClear.addEventListener('click', function () {
+    if (!window.confirm('确定要清空电视上的直播源吗？清空后电视会停止播放并回到引导页。')) return;
+    post('/api/clear', '', function () {
+      showStatus('已清空电视上的直播源。', 'ok');
+    });
+  });
+
+})();
+</script>
+</body>
+</html>

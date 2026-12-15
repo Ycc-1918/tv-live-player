@@ -1,0 +1,16 @@
+#EXTM3U
+# 示例直播源：以下地址全部是占位示例，请替换为你合法的实际直播源地址。
+
+#EXTINF:-1 tvg-id="cctv1" group-title="央视频道",CCTV-1 综合
+http://192.168.1.10:8080/rtp/239.3.1.1:8000
+
+#EXTINF:-1 group-title="央视频道",CCTV-2 财经
+#EXTVLCOPT:http-user-agent=YourPlayer/1.0
+#EXTVLCOPT:http-referrer=http://192.168.1.10/
+http://192.168.1.10:8080/live/cctv2.ts
+
+#EXTINF:-1 group-title="组播直连（需 IPTV 网络）",示例组播频道
+igmp://239.3.1.3:8000
+
+#EXTINF:-1 group-title="网络直播",示例 HLS 频道
+https://example.com/live/stream.m3u8|User-Agent=YourPlayer/1.0

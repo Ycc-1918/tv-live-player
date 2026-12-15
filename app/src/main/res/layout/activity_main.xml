@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:descendantFocusability="afterDescendants"
+    android:focusable="true"
+    android:focusableInTouchMode="true">
+
+    <org.videolan.libvlc.util.VLCVideoLayout
+        android:id="@+id/video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 频道信息条（底部，缓冲/换台时短暂显示） -->
+    <LinearLayout
+        android:id="@+id/osdInfo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginBottom="36dp"
+        android:background="@drawable/osd_bg"
+        android:orientation="vertical"
+        android:paddingStart="26dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="30dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/osdTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxWidth="900dp"
+            android:textColor="#FFFFFFFF"
+            android:textSize="25sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/osdHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:maxWidth="900dp"
+            android:textColor="#CCFFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- 连接 / 缓冲 / 错误提示 -->
+    <LinearLayout
+        android:id="@+id/statusBox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/osd_bg"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="36dp"
+        android:paddingTop="26dp"
+        android:paddingEnd="36dp"
+        android:paddingBottom="26dp"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/statusSpinner"
+            style="?android:attr/progressBarStyleLarge"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:indeterminateTint="#FF4DA3FF" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.2"
+            android:maxWidth="760dp"
+            android:textColor="#FFFFFFFF"
+            android:textSize="19sp" />
+    </LinearLayout>
+
+    <!-- 首次使用引导 -->
+    <FrameLayout
+        android:id="@+id/wizardOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F2080C16"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="780dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/panel_bg"
+            android:orientation="vertical"
+            android:paddingStart="36dp"
+            android:paddingTop="28dp"
+            android:paddingEnd="36dp"
+            android:paddingBottom="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="把直播源放到电视上看"
+                android:textColor="#FFFFFFFF"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="无需机顶盒：把 M3U 直播源导入本应用，就能在电视上换台观看。"
+                android:textColor="#FFBFCEE0"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:lineSpacingMultiplier="1.15"
+                android:text="① 让电视与手机 / 电脑连在同一个 Wi-Fi 或有线局域网&#10;② 在手机或电脑浏览器打开下面的地址&#10;③ 粘贴 M3U 直播源，或填写订阅地址并保存&#10;④ 保存成功后，电视会自动刷新频道并开始播放"
+                android:textColor="#FFE8EEF7"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="配置网页地址（保持本应用在前台）"
+                android:textColor="#FF9DBCE0"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/wizardUrl"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="monospace"
+                android:text="正在启动本地配置服务…"
+                android:textColor="#FF72C0FF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/wizardNetwork"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="#FF9AA9BC"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnWizardSettings"
+                style="@style/TvButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="在电视上直接输入直播源" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 频道列表 -->
+    <!-- 半透明频道列表：只占左侧，右侧直播画面保持可见 -->
+    <FrameLayout
+        android:id="@+id/channelOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="320dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/panel_list_bg"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingTop="24dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="16dp">
+
+            <HorizontalScrollView
+                android:id="@+id/groupTabScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fillViewport="false"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/groupTabs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/listGroupInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="#FF9DBCE0"
+                android:textSize="11sp" />
+
+            <ListView
+                android:id="@+id/channelList"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="12dp"
+                android:background="@android:color/transparent"
+                android:clipToPadding="false"
+                android:divider="#22FFFFFF"
+                android:dividerHeight="1dp"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:listSelector="@drawable/list_selector"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:scrollbars="none" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="▲▼ 选择   OK 播放   ◀▶ 分类   返回 关闭"
+                android:textColor="#FF9AA9BC"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 设置 -->
+    <FrameLayout
+        android:id="@+id/settingsOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#E6050810"
+        android:visibility="gone">
+
+        <ScrollView
+            android:layout_width="720dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:layout_marginTop="28dp"
+            android:layout_marginBottom="28dp"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/panel_bg"
+                android:orientation="vertical"
+                android:paddingStart="34dp"
+                android:paddingTop="26dp"
+                android:paddingEnd="34dp"
+                android:paddingBottom="28dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="设置"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="27sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/settingsSourceInfo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="#FF9AA9BC"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="订阅地址 / M3U 内容"
+                    android:textColor="#FFDCE6F2"
+                    android:textSize="16sp" />
+
+                <EditText
+                    android:id="@+id/editSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/input_bg"
+                    android:gravity="top|start"
+                    android:hint="填写 http(s) 订阅地址，或直接粘贴 M3U 内容"
+                    android:inputType="textMultiLine|textUri"
+                    android:maxLines="6"
+                    android:minHeight="96dp"
+                    android:padding="16dp"
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#FF7F8EA0"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="这里只用于更新源；不填写不会覆盖当前直播源。"
+                    android:textColor="#FF8796A8"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnUpdateSource"
+                        style="@style/TvButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="保存并更新" />
+
+                    <Button
+                        android:id="@+id/btnClearSource"
+                        style="@style/TvButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:text="清空直播源" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/settingsProgress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:lineSpacingMultiplier="1.15"
+                    android:textColor="#FF7FD0FF"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="手机 / 电脑配置页"
+                    android:textColor="#FFDCE6F2"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/settingsConfigUrls"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="monospace"
+                    android:lineSpacingMultiplier="1.15"
+                    android:textColor="#FF72C0FF"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="导入 M3U 需要保持本应用在前台运行；配置网页由电视直接提供，不经过外部服务器。"
+                    android:textColor="#FF8796A8"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnCloseSettings"
+                    style="@style/TvButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="关闭" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+</FrameLayout>

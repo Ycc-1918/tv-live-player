@@ -1,0 +1,34 @@
+# Changelog
+
+## 1.0.6
+- Fix audio-only / black-screen playback on some Android TV devices: attach the
+  LibVLC video output with a `TextureView`, explicitly enable the video track
+  and refresh surfaces, and automatically fall back to software decoding if no
+  video frame is rendered within 4 seconds.
+- Avoid relying on non-ASCII APK filenames when sideloading.
+
+## 1.0.5
+- Replace the list title with a horizontally scrollable category tab row at the
+  top of the channel sidebar; category names drop the trailing "频道".
+
+## 1.0.4
+- Shrink the translucent channel sidebar from 500dp to 320dp, with tighter
+  typography and row heights.
+
+## 1.0.3
+- Fix the "正在缓冲…" spinner staying on screen after playback has started:
+  ignore late LibVLC buffering events once video is playing.
+
+## 1.0.2
+- Turn the channel list into a translucent left sidebar so the current live
+  video and audio keep running while browsing channels.
+- Selecting the already-playing channel only closes the list and does not
+  restart playback.
+
+## 1.0.1
+- Fix network streams failing to play: construct LibVLC `Media` with a `Uri`
+  instead of a `String` (the String constructor treats URLs as local files).
+
+## 1.0.0
+- Initial release: M3U/M3U8 parsing, LAN web configuration server, LibVLC
+  playback (HTTP/HLS/RTSP/UDP/RTP), D-pad channel switching and channel list.
