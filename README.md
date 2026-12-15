@@ -86,6 +86,13 @@ tools/ParserSmokeTest.java         # 纯 JVM 解析器冒烟测试
 tools/gen_assets.py                # 图标与 TV banner 生成脚本
 ```
 
+## 下载 APK
+
+- 最新 Release APK：[Releases · TV Live Player](https://github.com/Ycc-1918/tv-live-player/releases/latest)
+- 文件名：`TVLivePlayer-1.0.6.apk`
+- 适用：Android TV 5.0+、ARM（`arm64-v8a` / `armeabi-v7a`）
+- 这是干净的公开版，包名 `io.github.ycc1918.livetv`；不包含任何直播源，首次打开需自行导入 M3U / 订阅地址
+
 ## 从源码构建
 
 环境要求：
