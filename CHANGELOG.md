@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7
+- Auto-close the channel list after 10 seconds without any remote input and
+  keep playing the current channel. Key presses and category-tab selections
+  reset the timer; the list is also closed cleanly when the activity stops or
+  the source changes.
+
 ## 1.0.6
 - Fix audio-only / black-screen playback on some Android TV devices: attach the
   LibVLC video output with a `TextureView`, explicitly enable the video track

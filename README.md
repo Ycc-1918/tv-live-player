@@ -23,7 +23,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
   - 保存后约 1.5 秒内自动加载并播放，无需 ADB 或外部工具。
 - **为遥控器设计的交互**
   - 上下 / 频道键按总频道号快速换台（首尾循环）；
-  - OK 短按呼出左侧 **320dp 半透明频道列表**，浏览时当前直播继续播放，不中断声音和画面；
+  - OK 短按呼出左侧 **320dp 半透明频道列表**，浏览时当前直播继续播放，不中断声音和画面；**10 秒无操作自动收起列表并继续播放当前频道**；
   - 上下移动只改变高亮，按 OK 才真正切换；选中当前频道不会重新加载；
   - 列表顶部为可横向滚动的分类标签（央视 / 山东 / 卫视……），左右键切换分类；
   - 数字键输入频道号，长按 OK 或 MENU/SETTINGS 打开设置；
@@ -45,6 +45,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 | OK（主画面） | 呼出左侧半透明频道列表；当前直播继续播放 |
 | 上 / 下（列表内） | 移动高亮，不改变正在播放的频道 |
 | OK（列表内） | 播放高亮频道并关闭列表（当前频道只关闭） |
+| 10 秒无操作（列表内） | 自动收起列表，不切换频道，继续播放当前频道 |
 | 左 / 右（列表内） | 切换分类 |
 | 返回 | 关闭列表/设置；主画面按返回退出 |
 | 长按 OK（约 0.65 秒） | 打开设置 |
@@ -89,7 +90,8 @@ tools/gen_assets.py                # 图标与 TV banner 生成脚本
 ## 下载 APK
 
 - 最新 Release APK：[Releases · TV Live Player](https://github.com/Ycc-1918/tv-live-player/releases/latest)
-- 文件名：`TVLivePlayer-1.0.6.apk`
+- 文件名：`TVLivePlayer-1.0.7.apk`
+- SHA-256：`1CCF5A8C6819E5141EE7BE498EEF9752D0847634F454C499FE9B427796F83533`
 - 适用：Android TV 5.0+、ARM（`arm64-v8a` / `armeabi-v7a`）
 - 这是干净的公开版，包名 `io.github.ycc1918.livetv`；不包含任何直播源，首次打开需自行导入 M3U / 订阅地址
 

@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private static final long DIGIT_COMMIT_DELAY_MS = 1200L;
     private static final long OSD_PLAYING_MS = 3500L;
     private static final long LONG_PRESS_OK_MS = 650L;
+    private static final long CHANNEL_LIST_AUTO_CLOSE_MS = 10000L;
     private static final String CONFIG_PORT_FALLBACK = "未找到局域网地址";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -112,6 +113,16 @@ public class MainActivity extends Activity {
             }
             okLongPressTriggered = true;
             openSettings();
+        }
+    };
+
+    /** 呼出频道列表后 10 秒内无任何操作，自动收起列表并继续播放当前频道。 */
+    private final Runnable channelListAutoCloseTask = new Runnable() {
+        @Override
+        public void run() {
+            if (channelOverlay != null && channelOverlay.getVisibility() == View.VISIBLE) {
+                closeChannelOverlay();
+            }
         }
     };
 
@@ -327,6 +338,7 @@ public class MainActivity extends Activity {
         watcherRunning = false;
         handler.removeCallbacks(sourcePollTask);
         handler.removeCallbacks(longPressOkTask);
+        handler.removeCallbacks(channelListAutoCloseTask);
         handler.removeCallbacks(refreshVideoTask);
         handler.removeCallbacks(videoFallbackTask);
         okLongPressTriggered = false;
@@ -389,6 +401,7 @@ public class MainActivity extends Activity {
         rebuildGroups();
         groupIndex = 0;
         if (channelOverlay.getVisibility() == View.VISIBLE) {
+            cancelChannelListAutoClose();
             channelOverlay.setVisibility(View.GONE);
         }
         cancelDigitInput();
@@ -677,6 +690,7 @@ public class MainActivity extends Activity {
         refreshVisibleChannels();
         hideOsd();
         channelOverlay.setVisibility(View.VISIBLE);
+        scheduleChannelListAutoClose();
         final int selected = Math.max(0, visibleChannels.indexOf(currentChannel));
         channelList.post(new Runnable() {
             @Override
@@ -732,6 +746,7 @@ public class MainActivity extends Activity {
             tab.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    scheduleChannelListAutoClose();
                     if (index == groupIndex) return;
                     groupIndex = index;
                     refreshVisibleChannels();
@@ -780,7 +795,19 @@ public class MainActivity extends Activity {
         channelList.setSelection(0);
     }
 
+    private void scheduleChannelListAutoClose() {
+        handler.removeCallbacks(channelListAutoCloseTask);
+        if (channelOverlay.getVisibility() == View.VISIBLE) {
+            handler.postDelayed(channelListAutoCloseTask, CHANNEL_LIST_AUTO_CLOSE_MS);
+        }
+    }
+
+    private void cancelChannelListAutoClose() {
+        handler.removeCallbacks(channelListAutoCloseTask);
+    }
+
     private void closeChannelOverlay() {
+        cancelChannelListAutoClose();
         channelOverlay.setVisibility(View.GONE);
         restoreMainFocus();
     }
@@ -795,6 +822,7 @@ public class MainActivity extends Activity {
     }
 
     private void openSettings() {
+        cancelChannelListAutoClose();
         channelOverlay.setVisibility(View.GONE);
         updateSettingsInfo();
         settingsProgress.setVisibility(View.GONE);
@@ -971,6 +999,7 @@ public class MainActivity extends Activity {
         updateConfigAddresses();
         wizardOverlay.setVisibility(View.VISIBLE);
         if (channelOverlay.getVisibility() == View.VISIBLE) {
+            cancelChannelListAutoClose();
             channelOverlay.setVisibility(View.GONE);
         }
         if (settingsOverlay.getVisibility() != View.VISIBLE) {
@@ -1025,6 +1054,11 @@ public class MainActivity extends Activity {
         if (okLongPressTriggered && isConfirmKey(keyCode) && action == KeyEvent.ACTION_UP) {
             okLongPressTriggered = false;
             return true;
+        }
+
+        // 列表打开期间，任何遥控器按键都算一次操作，重新计时 10 秒。
+        if (channelOverlay.getVisibility() == View.VISIBLE) {
+            scheduleChannelListAutoClose();
         }
 
         if (wizardOverlay.getVisibility() == View.VISIBLE
