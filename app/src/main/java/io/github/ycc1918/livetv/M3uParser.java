@@ -19,9 +19,28 @@ import java.util.regex.Pattern;
  */
 public final class M3uParser {
     private static final Pattern ATTR = Pattern.compile("([A-Za-z0-9_-]+)=\"([^\"]*)\"");
+    private static final Pattern EPG_ATTR = Pattern.compile("(?:url-tvg|x-tvg-url)\\s*=\\s*\"([^\"]+)\"", Pattern.CASE_INSENSITIVE);
     private static final String DEFAULT_GROUP = "未分组";
 
     private M3uParser() {
+    }
+
+    /** 读取 #EXTM3U 头部的 url-tvg（或 x-tvg-url）；没有则返回 null。 */
+    public static String parseEpgUrl(String text) {
+        if (text == null) return null;
+        for (String rawLine : text.split("\\r?\\n")) {
+            String line = rawLine.trim();
+            if (line.startsWith("\uFEFF")) line = line.substring(1).trim();
+            if (!line.startsWith("#EXTM3U")) continue;
+            Matcher m = EPG_ATTR.matcher(line);
+            if (m.find()) {
+                String value = unescapeHtml(m.group(1)).trim();
+                for (String token : value.split("[\\s,]+")) {
+                    if (token.startsWith("http://") || token.startsWith("https://")) return token;
+                }
+            }
+        }
+        return null;
     }
 
     public static List<Channel> parse(String text) {
@@ -39,6 +58,8 @@ public final class M3uParser {
         String extReferrer = null;
         String pendingCatchupSource = null;
         int pendingCatchupDays = 0;
+        String pendingTvgId = null;
+        String pendingTvgName = null;
 
         for (String rawLine : lines) {
             String line = rawLine.trim();
@@ -64,6 +85,10 @@ public final class M3uParser {
                     extReferrer = null;
                     pendingCatchupSource = null;
                     pendingCatchupDays = 0;
+                    pendingTvgId = emptyToNull(unescapeHtml(attrs.get("tvg-id")) == null
+                            ? null : unescapeHtml(attrs.get("tvg-id")).trim());
+                    pendingTvgName = emptyToNull(unescapeHtml(attrs.get("tvg-name")) == null
+                            ? null : unescapeHtml(attrs.get("tvg-name")).trim());
                     String catchupSource = unescapeHtml(attrs.get("catchup-source"));
                     if (catchupSource != null) {
                         pendingCatchupSource = emptyToNull(catchupSource.trim());
@@ -111,7 +136,7 @@ public final class M3uParser {
             if (seen.add(key)) {
                 out.add(new Channel(name, url, group, tagFor(url),
                         emptyToNull(ua), emptyToNull(referrer), out.size() + 1,
-                        pendingCatchupSource, pendingCatchupDays));
+                        pendingCatchupSource, pendingCatchupDays, pendingTvgId, pendingTvgName));
             }
 
             pending = false;
@@ -122,6 +147,8 @@ public final class M3uParser {
             extReferrer = null;
             pendingCatchupSource = null;
             pendingCatchupDays = 0;
+            pendingTvgId = null;
+            pendingTvgName = null;
         }
         return out;
     }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.9
+- Redesign catch-up: press LEFT on the main screen to open a bottom timeline
+  slider (7-day window by default, 1-minute steps, hold to accelerate).
+- While the slider is open, press UP to open the translucent programme guide
+  inside the bottom quarter of the screen. Select a programme with OK to play
+  it from its start; the guide auto-closes after 10 seconds of inactivity.
+- Load XMLTV EPG from the `url-tvg` attribute in the M3U header, match
+  channels by tvg-id / tvg-name / display names, and cache the parsed guide.
+- Channels without EPG still use the timeline slider; channels without a
+  `catchup-source` template are rejected with a message.
+
 ## 1.0.8
 - Add catch-up playback for channels whose M3U entry contains a
   `catchup-source` template: press LEFT on the main screen to open a panel

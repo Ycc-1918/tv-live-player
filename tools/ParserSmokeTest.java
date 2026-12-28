@@ -13,6 +13,7 @@ public final class ParserSmokeTest {
         testHlsDetection();
         testSourceLoader();
         testCatchup();
+        testEpg();
         System.out.println("ALL PASSED (" + passed + " assertions)");
     }
 
@@ -185,6 +186,45 @@ public final class ParserSmokeTest {
         check("23:30".equals(Catchup.formatBeijing(boundary.get(0)[0], "HH:mm")), "boundary newest slot");
         check("22:00".equals(Catchup.formatBeijing(boundary.get(boundary.size() - 1)[0], "HH:mm")), "boundary oldest slot");
         check(Catchup.dateLabel(Catchup.dayStart(now, 0), 0).endsWith("今天"), "today label");
+    }
+
+    private static void testEpg() {
+        check("https://example.com/epg.xml.gz".equals(
+                        M3uParser.parseEpgUrl("#EXTM3U url-tvg=\"https://example.com/epg.xml.gz\"\n#EXTINF:-1,A\nhttp://a")),
+                "parse url-tvg");
+        check(M3uParser.parseEpgUrl("#EXTM3U\n#EXTINF:-1,A\nhttp://a") == null, "no epg returns null");
+        List<Channel> epgChannels = M3uParser.parse(
+                "#EXTM3U url-tvg=\"https://example.com/epg.xml.gz\"\n"
+                        + "#EXTINF:-1 tvg-id=\"id1\" tvg-name=\"CCTV1\" group-title=\"央视\",CCTV1\n"
+                        + "http://example.com/a.m3u8\n");
+        check("id1".equals(epgChannels.get(0).tvgId), "tvg-id preserved");
+        check("CCTV1".equals(epgChannels.get(0).tvgName), "tvg-name preserved");
+        long t = EpgData.parseXmltvTime("20261228200300 +0800");
+        check(t == java.time.Instant.parse("2026-12-28T12:03:00Z").toEpochMilli(), "xmltv +0800 time");
+        check(EpgData.parseXmltvTime("20261228200300 +0000")
+                        == java.time.Instant.parse("2026-12-28T20:03:00Z").toEpochMilli(),
+                "xmltv offset time");
+        check("cctv1综合".equals(EpgData.normalize("CCTV-1 综合")), "epg normalize");
+        EpgData epg = new EpgData();
+        epg.ensureChannel("CCTV1");
+        epg.addAlias("CCTV1", "CCTV1");
+        epg.addAlias("CCTV-1 综合", "CCTV1");
+        long now = java.time.Instant.parse("2026-12-28T14:11:00Z").toEpochMilli(); // 22:11 Beijing
+        epg.addProgram("CCTV1", new EpgData.Program("中华考工记Ⅱ(3)", now - 124 * 60000L, now - 24 * 60000L));
+        epg.addProgram("CCTV1", new EpgData.Program("晚间新闻", now - 11 * 60000L, now + 27 * 60000L));
+        epg.finish();
+        Channel viaAlias = new Channel("CCTV1 HD", "http://example.com/a.m3u8", "央视", "HTTP",
+                null, null, 1, null, 0, null, "CCTV-1 综合");
+        List<EpgData.Program> programs = epg.findPrograms(viaAlias, now - 7 * Catchup.DAY_MS, now);
+        check(programs.size() == 1, "epg filter completed within window, got " + programs.size());
+        check("中华考工记Ⅱ(3)".equals(programs.get(0).title), "epg program title");
+        check("12月27日 21:35 · 昨天".equals(Catchup.detailedTimeLabel(
+                        java.time.Instant.parse("2026-12-27T13:35:00Z").toEpochMilli(), now)),
+                "detailed cursor label");
+        check("20:07–21:47".equals(Catchup.clockRange(now - 124 * 60000L, now - 24 * 60000L)), "clock range");
+        check("12-27 20:07–21:47".equals(Catchup.programRowTime(
+                        now - 24 * 3600000L - 124 * 60000L, now - 24 * 3600000L - 24 * 60000L)),
+                "program row time");
     }
 
     private static void expectIae(String input, String msg) {

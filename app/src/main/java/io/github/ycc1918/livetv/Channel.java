@@ -19,6 +19,10 @@ public final class Channel {
     public final String catchupSource;
     /** M3U 的 catchup-days；0 表示源里没有写，使用默认最大可回看天数。 */
     public final int catchupDays;
+    /** M3U 的 tvg-id，可为 null。用于匹配 EPG 频道。 */
+    public final String tvgId;
+    /** M3U 的 tvg-name，可为 null。用于匹配 EPG 频道。 */
+    public final String tvgName;
 
     public Channel(String name, String url, String group, String tag,
                    String userAgent, String referrer, int number) {
@@ -28,6 +32,12 @@ public final class Channel {
     public Channel(String name, String url, String group, String tag,
                    String userAgent, String referrer, int number,
                    String catchupSource, int catchupDays) {
+        this(name, url, group, tag, userAgent, referrer, number, catchupSource, catchupDays, null, null);
+    }
+
+    public Channel(String name, String url, String group, String tag,
+                   String userAgent, String referrer, int number,
+                   String catchupSource, int catchupDays, String tvgId, String tvgName) {
         this.name = name;
         this.url = url;
         this.group = group;
@@ -38,5 +48,7 @@ public final class Channel {
         this.id = (name + "\n" + url).hashCode();
         this.catchupSource = catchupSource;
         this.catchupDays = catchupDays;
+        this.tvgId = tvgId;
+        this.tvgName = tvgName;
     }
 }

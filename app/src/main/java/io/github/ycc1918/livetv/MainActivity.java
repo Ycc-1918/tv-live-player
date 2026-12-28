@@ -23,6 +23,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import org.videolan.libvlc.LibVLC;
@@ -50,6 +51,11 @@ public class MainActivity extends Activity {
     private static final long OSD_PLAYING_MS = 3500L;
     private static final long LONG_PRESS_OK_MS = 650L;
     private static final long CHANNEL_LIST_AUTO_CLOSE_MS = 10000L;
+    private static final long CATCHUP_LIST_AUTO_CLOSE_MS = 10000L;
+    private static final long CATCHUP_STEP_MS = 60_000L;
+    private static final long CATCHUP_MIN_BACK_MS = 60_000L;
+    private static final long CATCHUP_PLAY_SPAN_MS = 60L * 60L * 1000L;
+    private static final int CATCHUP_SEEK_MAX = 1000;
     private static final String CONFIG_PORT_FALLBACK = "未找到局域网地址";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -87,27 +93,44 @@ public class MainActivity extends Activity {
     private TextView settingsConfigUrls;
     private Button btnCloseSettings;
     private View catchupOverlay;
-    private TextView catchupTitle;
-    private TextView catchupSubtitle;
-    private TextView catchupDate;
-    private TextView catchupPrevDate;
-    private TextView catchupNextDate;
+    private View catchupBarPanel;
+    private View catchupListPanel;
+    private TextView catchupBarTitle;
+    private TextView catchupBarWindow;
+    private TextView catchupBarTime;
+    private SeekBar catchupSeek;
+    private TextView catchupRangeStart;
+    private TextView catchupRangeEnd;
+    private TextView catchupBarHint;
+    private TextView catchupListTitle;
+    private TextView catchupListHint;
     private ListView catchupList;
     private TextView catchupEmpty;
 
     private ChannelAdapter adapter;
-    private CatchupSlotAdapter catchupAdapter;
+    private CatchupProgramAdapter catchupAdapter;
     private final List<Channel> allChannels = new ArrayList<>();
     private final List<String> groups = new ArrayList<>();
     private final List<Channel> visibleChannels = new ArrayList<>();
-    private final List<String> catchupSlotLabels = new ArrayList<>();
-    private final List<long[]> catchupSlots = new ArrayList<>();
+    private final List<EpgData.Program> catchupPrograms = new ArrayList<>();
     private int groupIndex = 0;
     private int catchupDays = Catchup.DEFAULT_DAYS;
-    private int catchupDayOffset = 0;
+    private long catchupWindowStartMs;
+    private long catchupWindowEndMs;
+    private long catchupCursorMs;
     private long catchupSlotStart;
     private long catchupSlotEnd;
+    private String catchupProgramName = "";
     private boolean catchupPlayback;
+    private boolean catchupSelecting;
+    private boolean catchupListVisible;
+    private boolean swallowUpUntilRelease;
+    private EpgRepository epgRepository;
+    private EpgData epgData;
+    private String epgUrl = "";
+    private String epgRequestUrl = "";
+    private boolean epgLoading;
+    private long epgRequestSeq;
     private Channel currentChannel;
     private boolean playbackStarted;
     private boolean softwareDecodeFallback;
@@ -142,6 +165,14 @@ public class MainActivity extends Activity {
             if (channelOverlay != null && channelOverlay.getVisibility() == View.VISIBLE) {
                 closeChannelOverlay();
             }
+        }
+    };
+
+    /** 回看节目单打开后 10 秒内没有任何按键，自动关闭并回到进度条选择状态。 */
+    private final Runnable catchupListAutoCloseTask = new Runnable() {
+        @Override
+        public void run() {
+            if (catchupListVisible) closeCatchupProgramList();
         }
     };
 
@@ -202,6 +233,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         store = new SourceStore(this);
+        epgRepository = new EpgRepository(this);
         adapter = new ChannelAdapter(this);
         bindViews();
         initVlc();
@@ -238,15 +270,25 @@ public class MainActivity extends Activity {
         settingsConfigUrls = (TextView) findViewById(R.id.settingsConfigUrls);
         btnCloseSettings = (Button) findViewById(R.id.btnCloseSettings);
         catchupOverlay = findViewById(R.id.catchupOverlay);
-        catchupTitle = (TextView) findViewById(R.id.catchupTitle);
-        catchupSubtitle = (TextView) findViewById(R.id.catchupSubtitle);
-        catchupDate = (TextView) findViewById(R.id.catchupDate);
-        catchupPrevDate = (TextView) findViewById(R.id.catchupPrevDate);
-        catchupNextDate = (TextView) findViewById(R.id.catchupNextDate);
+        catchupBarPanel = findViewById(R.id.catchupBarPanel);
+        catchupListPanel = findViewById(R.id.catchupListPanel);
+        catchupBarTitle = (TextView) findViewById(R.id.catchupBarTitle);
+        catchupBarWindow = (TextView) findViewById(R.id.catchupBarWindow);
+        catchupBarTime = (TextView) findViewById(R.id.catchupBarTime);
+        catchupSeek = (SeekBar) findViewById(R.id.catchupSeek);
+        catchupRangeStart = (TextView) findViewById(R.id.catchupRangeStart);
+        catchupRangeEnd = (TextView) findViewById(R.id.catchupRangeEnd);
+        catchupBarHint = (TextView) findViewById(R.id.catchupBarHint);
+        catchupListTitle = (TextView) findViewById(R.id.catchupListTitle);
+        catchupListHint = (TextView) findViewById(R.id.catchupListHint);
         catchupList = (ListView) findViewById(R.id.catchupList);
         catchupEmpty = (TextView) findViewById(R.id.catchupEmpty);
+        int quarter = getResources().getDisplayMetrics().heightPixels / 4;
+        ViewGroup.LayoutParams listLp = catchupListPanel.getLayoutParams();
+        listLp.height = Math.min(dp(124), Math.max(dp(72), quarter));
+        catchupListPanel.setLayoutParams(listLp);
         channelList.setAdapter(adapter);
-        catchupAdapter = new CatchupSlotAdapter();
+        catchupAdapter = new CatchupProgramAdapter();
         catchupList.setAdapter(catchupAdapter);
     }
 
@@ -259,7 +301,7 @@ public class MainActivity extends Activity {
             return;
         }
         mediaPlayer = new MediaPlayer(libVLC);
-        // 用 TextureView 渲染画面，避免部分电视上 SurfaceView 黑屏但声音正常。
+        // 用 TextureView 渲染画面，避免部分索尼电视上 SurfaceView 黑屏但声音正常。
         mediaPlayer.attachViews(videoLayout, null, false, true);
         mediaPlayer.setEventListener(new MediaPlayer.EventListener() {
             @Override
@@ -350,7 +392,7 @@ public class MainActivity extends Activity {
         catchupList.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
-                playCatchupSlot(position);
+                onCatchupProgramChosen(position);
             }
         });
     }
@@ -381,7 +423,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(refreshVideoTask);
         handler.removeCallbacks(videoFallbackTask);
         okLongPressTriggered = false;
-        if (catchupOverlay != null) catchupOverlay.setVisibility(View.GONE);
+        dismissCatchupUi();
         cancelDigitInput();
         hideOsd();
         hideStatus();
@@ -435,12 +477,13 @@ public class MainActivity extends Activity {
     private void applyStoreSource() {
         String m3u = store.getM3u();
         loadedM3u = m3u;
+        requestEpgLoad();
         List<Channel> parsed = M3uParser.parse(m3u);
         allChannels.clear();
         allChannels.addAll(parsed);
         rebuildGroups();
         groupIndex = 0;
-        if (catchupOverlay != null) catchupOverlay.setVisibility(View.GONE);
+        dismissCatchupUi();
         catchupPlayback = false;
         catchupSlotStart = 0L;
         catchupSlotEnd = 0L;
@@ -497,9 +540,11 @@ public class MainActivity extends Activity {
 
     private void playChannel(Channel channel) {
         if (channel == null) return;
+        dismissCatchupUi();
         catchupPlayback = false;
         catchupSlotStart = 0L;
         catchupSlotEnd = 0L;
+        catchupProgramName = "";
         startPlayback(channel, channel.url);
     }
 
@@ -510,6 +555,7 @@ public class MainActivity extends Activity {
             showChannelOsd(channel, "当前频道不支持回看", 2600);
             return;
         }
+        dismissCatchupUi();
         catchupPlayback = true;
         catchupSlotStart = startMs;
         catchupSlotEnd = endMs;
@@ -627,9 +673,10 @@ public class MainActivity extends Activity {
                 handler.postDelayed(videoFallbackTask, 4000);
                 if (channel != null) {
                     if (catchupPlayback) {
-                        showOsd("回看 · " + channel.name,
-                                Catchup.slotLabel(catchupSlotStart, catchupSlotEnd)
-                                        + "  |  按返回回到直播", OSD_PLAYING_MS);
+                        String range = catchupProgramName == null || catchupProgramName.isEmpty()
+                                ? Catchup.rangeLabel(catchupSlotStart, catchupSlotEnd)
+                                : catchupProgramName + " · " + Catchup.clockRange(catchupSlotStart, catchupSlotEnd);
+                        showOsd("回看 · " + channel.name, range + "  |  按返回回到直播", OSD_PLAYING_MS);
                     } else {
                         showChannelOsd(channel, channel.group + " · " + channel.tag
                                 + (Catchup.supports(channel) ? "  |  左键回看" : "")
@@ -751,8 +798,8 @@ public class MainActivity extends Activity {
         if (digitBuffer.length() > 0) digitBuffer.setLength(0);
     }
 
-    /** 主画面按左键：打开当前频道的回看时段面板（只对带 catchup-source 的频道）。 */
-    private void openCatchupOverlay() {
+    /** 主画面按左键：呼出当前频道的回看进度条（只对带 catchup-source 的频道）。 */
+    private void openCatchupSelection() {
         if (currentChannel == null || allChannels.isEmpty()) return;
         if (!Catchup.supports(currentChannel)) {
             showChannelOsd(currentChannel, "当前频道不支持回看", 2600);
@@ -761,79 +808,222 @@ public class MainActivity extends Activity {
         cancelDigitInput();
         cancelChannelListAutoClose();
         hideOsd();
+        hideStatus();
         catchupDays = Catchup.days(currentChannel);
         long now = System.currentTimeMillis();
-        catchupDayOffset = 0;
-        if (catchupDays > 1 && Catchup.slotsForDay(Catchup.dayStart(now, 0), now, catchupDays).isEmpty()) {
-            catchupDayOffset = 1;
-        }
-        catchupTitle.setText("回看 · " + currentChannel.name);
-        catchupSubtitle.setText("可回看最近 " + catchupDays + " 天 · 30 分钟一段（无节目单，仅按时段）");
+        long daysMs = catchupDays * Catchup.DAY_MS;
+        catchupWindowStartMs = now - daysMs;
+        catchupWindowEndMs = now - CATCHUP_MIN_BACK_MS;
+        if (catchupWindowEndMs < catchupWindowStartMs) catchupWindowEndMs = catchupWindowStartMs;
+        long cursor = catchupPlayback && catchupSlotStart > 0 ? catchupSlotStart : catchupWindowEndMs;
+        catchupCursorMs = clampLong(cursor, catchupWindowStartMs, catchupWindowEndMs);
+        catchupSelecting = true;
+        catchupListVisible = false;
+        swallowUpUntilRelease = false;
+        catchupBarTitle.setText("回看 · " + currentChannel.name);
+        catchupBarWindow.setText("可回看 " + catchupDays + " 天");
+        catchupRangeStart.setText(catchupDays + " 天前 · " + Catchup.formatBeijing(catchupWindowStartMs, "MM-dd"));
+        catchupRangeEnd.setText("现在 · " + Catchup.formatBeijing(now, "MM-dd"));
+        catchupListPanel.setVisibility(View.GONE);
+        catchupBarPanel.setVisibility(View.VISIBLE);
         catchupOverlay.setVisibility(View.VISIBLE);
-        updateCatchupSlots();
+        updateCatchupBarUi();
+        requestEpgLoad();
+    }
+
+    private static long clampLong(long value, long lo, long hi) {
+        return value < lo ? lo : (value > hi ? hi : value);
+    }
+
+    private static int clampInt(int value, int lo, int hi) {
+        return value < lo ? lo : (value > hi ? hi : value);
+    }
+
+    /** 长按连续回拉时加速：1 分钟 → 5 分钟 → 15 分钟 → 30 分钟 → 60 分钟。 */
+    private static long catchupStepForRepeat(int repeatCount) {
+        if (repeatCount <= 3) return CATCHUP_STEP_MS;
+        if (repeatCount <= 10) return 5L * 60L * 1000L;
+        if (repeatCount <= 25) return 15L * 60L * 1000L;
+        if (repeatCount <= 50) return 30L * 60L * 1000L;
+        return 60L * 60L * 1000L;
+    }
+
+    private void moveCatchupCursor(int direction, int repeatCount) {
+        if (!catchupSelecting) return;
+        long step = catchupStepForRepeat(repeatCount);
+        catchupCursorMs = clampLong(catchupCursorMs + direction * step,
+                catchupWindowStartMs, catchupWindowEndMs);
+        updateCatchupBarUi();
+    }
+
+    private void updateCatchupBarUi() {
+        long total = catchupWindowEndMs - catchupWindowStartMs;
+        int progress;
+        if (total <= 0) {
+            progress = CATCHUP_SEEK_MAX;
+        } else {
+            double frac = (double) (catchupCursorMs - catchupWindowStartMs) / (double) total;
+            progress = (int) Math.round(frac * CATCHUP_SEEK_MAX);
+        }
+        catchupSeek.setProgress(clampInt(progress, 0, CATCHUP_SEEK_MAX));
+        catchupBarTime.setText(Catchup.detailedTimeLabel(catchupCursorMs, System.currentTimeMillis()));
+    }
+
+    /** 进度条上按 OK：从光标所在时间开始回看 1 小时（截止到现在）。 */
+    private void selectCatchupAtCursor() {
+        if (!catchupSelecting || currentChannel == null) return;
+        Channel channel = currentChannel;
+        long startMs = catchupCursorMs;
+        long now = System.currentTimeMillis();
+        long endMs = Math.min(now, startMs + CATCHUP_PLAY_SPAN_MS);
+        if (endMs <= startMs) return;
+        catchupProgramName = "";
+        playCatchup(channel, startMs, endMs);
+    }
+
+    /** 回看选择中按上键：在屏幕底部 1/4 内弹出透明节目单（EPG 节目）。 */
+    private void showCatchupProgramList() {
+        if (!catchupSelecting || currentChannel == null) return;
+        catchupBarPanel.setVisibility(View.GONE);
+        catchupListPanel.setVisibility(View.VISIBLE);
+        catchupListVisible = true;
+        swallowUpUntilRelease = true;
+        hideOsd();
+        catchupListTitle.setText("回看节目单 · " + currentChannel.name);
+        refreshCatchupProgramList();
+        scheduleCatchupListAutoClose();
+        if (epgData == null) requestEpgLoad();
+    }
+
+    private void scheduleCatchupListAutoClose() {
+        handler.removeCallbacks(catchupListAutoCloseTask);
+        if (catchupListVisible) {
+            handler.postDelayed(catchupListAutoCloseTask, CATCHUP_LIST_AUTO_CLOSE_MS);
+        }
+    }
+
+    /** 关闭节目单但保留回看选择状态（10 秒超时或按返回时）。 */
+    private void closeCatchupProgramList() {
+        handler.removeCallbacks(catchupListAutoCloseTask);
+        if (!catchupListVisible) return;
+        catchupListVisible = false;
+        if (catchupListPanel != null) catchupListPanel.setVisibility(View.GONE);
+        if (catchupSelecting) {
+            if (catchupBarPanel != null) catchupBarPanel.setVisibility(View.VISIBLE);
+            updateCatchupBarUi();
+            rootView.requestFocus();
+        }
+    }
+
+    private void refreshCatchupProgramList() {
+        if (currentChannel == null) return;
+        catchupPrograms.clear();
+        if (epgData != null) {
+            catchupPrograms.addAll(epgData.findPrograms(currentChannel,
+                    catchupWindowStartMs, System.currentTimeMillis()));
+        }
+        catchupAdapter.notifyDataSetChanged();
+        boolean empty = catchupPrograms.isEmpty();
+        catchupEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        catchupList.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (empty) {
+            if (epgLoading) catchupEmpty.setText("节目单加载中…");
+            else if (epgUrl.isEmpty()) catchupEmpty.setText("当前直播源没有节目单，可用进度条选择");
+            else catchupEmpty.setText("该频道暂无节目单，可用进度条选择");
+            return;
+        }
+        final int selected = nearestCatchupProgramIndex();
         catchupList.post(new Runnable() {
             @Override
             public void run() {
-                if (catchupList.getVisibility() == View.VISIBLE) {
-                    catchupList.requestFocus();
-                    catchupList.setSelection(0);
-                }
+                if (!catchupListVisible) return;
+                catchupList.requestFocus();
+                if (selected < catchupList.getCount()) catchupList.setSelection(selected);
             }
         });
     }
 
-    private void updateCatchupSlots() {
-        long now = System.currentTimeMillis();
-        int days = Math.max(1, catchupDays);
-        if (catchupDayOffset < 0) catchupDayOffset = 0;
-        if (catchupDayOffset > days - 1) catchupDayOffset = days - 1;
-        long dayStart = Catchup.dayStart(now, catchupDayOffset);
-        catchupDate.setText(Catchup.dateLabel(dayStart, catchupDayOffset));
-        catchupPrevDate.setAlpha(catchupDayOffset < days - 1 ? 1f : 0.25f);
-        catchupNextDate.setAlpha(catchupDayOffset > 0 ? 1f : 0.25f);
-        List<long[]> slots = Catchup.slotsForDay(dayStart, now, days);
-        catchupSlots.clear();
-        catchupSlots.addAll(slots);
-        catchupSlotLabels.clear();
-        for (long[] slot : slots) {
-            catchupSlotLabels.add(Catchup.slotLabel(slot[0], slot[1]));
+    /** 高亮光标所在时间对应的节目（光标之前最近开始的一个）；没有则选第一个。 */
+    private int nearestCatchupProgramIndex() {
+        int selected = 0;
+        for (int i = 0; i < catchupPrograms.size(); i++) {
+            if (catchupPrograms.get(i).startMs <= catchupCursorMs) selected = i;
+            else break;
         }
-        catchupAdapter.notifyDataSetChanged();
-        boolean empty = slots.isEmpty();
-        catchupEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
-        catchupList.setVisibility(empty ? View.GONE : View.VISIBLE);
-        if (!empty) {
-            catchupList.setSelection(0);
-            catchupList.requestFocus();
-        }
+        return selected;
     }
 
-    /** 正数向更早的日期翻；负数向今天翻。 */
-    private void moveCatchupDate(int olderSteps) {
-        if (catchupOverlay.getVisibility() != View.VISIBLE) return;
-        int next = catchupDayOffset + olderSteps;
-        if (next < 0 || next > catchupDays - 1) return;
-        catchupDayOffset = next;
-        updateCatchupSlots();
+    private void onCatchupProgramChosen(int position) {
+        if (!catchupListVisible || currentChannel == null) return;
+        if (position < 0 || position >= catchupPrograms.size()) return;
+        final EpgData.Program program = catchupPrograms.get(position);
+        final Channel channel = currentChannel;
+        final long now = System.currentTimeMillis();
+        final long endMs = Math.min(program.stopMs, now);
+        if (endMs <= program.startMs) return;
+        catchupProgramName = program.title == null ? "" : program.title;
+        playCatchup(channel, program.startMs, endMs);
     }
 
-    private void closeCatchupOverlay() {
-        catchupOverlay.setVisibility(View.GONE);
+    private void closeCatchupSelection() {
+        if (!catchupSelecting) return;
+        dismissCatchupUi();
         restoreMainFocus();
     }
 
-    private void playSelectedCatchupSlot() {
-        int position = catchupList.getSelectedItemPosition();
-        if (position >= 0 && position < catchupSlots.size()) {
-            playCatchupSlot(position);
-        }
+    /** 收起进度条/节目单并清理计时器（不改播放状态）。 */
+    private void dismissCatchupUi() {
+        handler.removeCallbacks(catchupListAutoCloseTask);
+        catchupListVisible = false;
+        catchupSelecting = false;
+        swallowUpUntilRelease = false;
+        if (catchupBarPanel != null) catchupBarPanel.setVisibility(View.GONE);
+        if (catchupListPanel != null) catchupListPanel.setVisibility(View.GONE);
+        if (catchupOverlay != null) catchupOverlay.setVisibility(View.GONE);
     }
 
-    private void playCatchupSlot(int position) {
-        if (currentChannel == null || position < 0 || position >= catchupSlots.size()) return;
-        long[] slot = catchupSlots.get(position);
-        closeCatchupOverlay();
-        playCatchup(currentChannel, slot[0], slot[1]);
+    /** 按当前 M3U 的 url-tvg 跑一次 EPG 加载；同一地址已有内存数据时直接复用。 */
+    private void requestEpgLoad() {
+        String url = M3uParser.parseEpgUrl(loadedM3u);
+        url = url == null ? "" : url.trim();
+        if (!url.equals(epgUrl)) {
+            epgUrl = url;
+            epgData = null;
+            epgRequestUrl = "";
+            epgLoading = false;
+            epgRequestSeq++;
+        }
+        if (epgUrl.isEmpty() || epgRepository == null) {
+            if (epgUrl.isEmpty()) epgData = null;
+            return;
+        }
+        EpgData fresh = epgRepository.getFreshData(epgUrl);
+        if (fresh != null) {
+            epgData = fresh;
+            epgLoading = false;
+            return;
+        }
+        if (epgLoading && epgUrl.equals(epgRequestUrl)) return;
+        epgLoading = true;
+        epgRequestUrl = epgUrl;
+        final long requestSeq = ++epgRequestSeq;
+        epgRepository.loadAsync(epgUrl, new EpgRepository.Listener() {
+            @Override
+            public void onEpgLoaded(final EpgData data, final String error) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (requestSeq != epgRequestSeq) return;
+                        epgLoading = false;
+                        if (data != null) epgData = data;
+                        if (catchupListVisible && catchupSelecting && currentChannel != null) {
+                            refreshCatchupProgramList();
+                            scheduleCatchupListAutoClose();
+                        }
+                    }
+                });
+            }
+        });
     }
 
     private void exitCatchupToLive() {
@@ -998,7 +1188,7 @@ public class MainActivity extends Activity {
     private void openSettings() {
         cancelChannelListAutoClose();
         channelOverlay.setVisibility(View.GONE);
-        catchupOverlay.setVisibility(View.GONE);
+        dismissCatchupUi();
         updateSettingsInfo();
         settingsProgress.setVisibility(View.GONE);
         settingsProgress.setText("");
@@ -1177,9 +1367,7 @@ public class MainActivity extends Activity {
             cancelChannelListAutoClose();
             channelOverlay.setVisibility(View.GONE);
         }
-        if (catchupOverlay.getVisibility() == View.VISIBLE) {
-            catchupOverlay.setVisibility(View.GONE);
-        }
+        dismissCatchupUi();
         if (settingsOverlay.getVisibility() != View.VISIBLE) {
             btnWizardSettings.requestFocus();
         }
@@ -1235,21 +1423,65 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        if (swallowUpUntilRelease) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (action == KeyEvent.ACTION_UP) swallowUpUntilRelease = false;
+                return true;
+            }
+            swallowUpUntilRelease = false;
+        }
+
         if (catchupOverlay != null && catchupOverlay.getVisibility() == View.VISIBLE) {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                if (action == KeyEvent.ACTION_DOWN) moveCatchupDate(1);
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                if (action == KeyEvent.ACTION_DOWN) moveCatchupDate(-1);
-                return true;
-            }
-            if (isConfirmKey(keyCode)) {
-                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    playSelectedCatchupSlot();
+            if (catchupListVisible) {
+                if (action == KeyEvent.ACTION_DOWN) scheduleCatchupListAutoClose();
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return super.dispatchKeyEvent(event);
+                }
+                if (isConfirmKey(keyCode)) {
+                    if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                        onCatchupProgramChosen(catchupList.getSelectedItemPosition());
+                    }
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (action == KeyEvent.ACTION_UP) closeCatchupProgramList();
+                    return true;
                 }
                 return true;
             }
+            if (catchupSelecting) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (action == KeyEvent.ACTION_DOWN) moveCatchupCursor(-1, event.getRepeatCount());
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    if (action == KeyEvent.ACTION_DOWN) moveCatchupCursor(1, event.getRepeatCount());
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                        showCatchupProgramList();
+                    }
+                    return true;
+                }
+                if (isConfirmKey(keyCode)) {
+                    if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                        selectCatchupAtCursor();
+                    }
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (action == KeyEvent.ACTION_UP) closeCatchupSelection();
+                    return true;
+                }
+                if (action == KeyEvent.ACTION_DOWN
+                        && (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS)) {
+                    openSettings();
+                }
+                return true;
+            }
+            dismissCatchupUi();
+            return true;
         }
 
         // 列表打开期间，任何遥控器按键都算一次操作，重新计时 10 秒。
@@ -1290,7 +1522,7 @@ public class MainActivity extends Activity {
             }
             if (action == KeyEvent.ACTION_DOWN) {
                 if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    openCatchupOverlay();
+                    openCatchupSelection();
                     return true;
                 }
                 if (isNavUpKey(keyCode)) {
@@ -1333,7 +1565,8 @@ public class MainActivity extends Activity {
             return;
         }
         if (catchupOverlay.getVisibility() == View.VISIBLE) {
-            closeCatchupOverlay();
+            if (catchupListVisible) closeCatchupProgramList();
+            else closeCatchupSelection();
             return;
         }
         if (catchupPlayback) {
@@ -1369,15 +1602,15 @@ public class MainActivity extends Activity {
         return "请检查直播源地址是否有效、网络是否正常。";
     }
 
-    private final class CatchupSlotAdapter extends BaseAdapter {
+    private final class CatchupProgramAdapter extends BaseAdapter {
         @Override
         public int getCount() {
-            return catchupSlotLabels.size();
+            return catchupPrograms.size();
         }
 
         @Override
         public Object getItem(int position) {
-            return catchupSlotLabels.get(position);
+            return catchupPrograms.get(position);
         }
 
         @Override
@@ -1387,14 +1620,15 @@ public class MainActivity extends Activity {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            TextView view;
-            if (convertView instanceof TextView) {
-                view = (TextView) convertView;
-            } else {
-                view = (TextView) LayoutInflater.from(MainActivity.this)
-                        .inflate(R.layout.item_catchup, parent, false);
+            View view = convertView;
+            if (view == null) {
+                view = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_catchup, parent, false);
             }
-            view.setText(catchupSlotLabels.get(position));
+            EpgData.Program program = catchupPrograms.get(position);
+            TextView time = (TextView) view.findViewById(R.id.catchupItemTime);
+            TextView name = (TextView) view.findViewById(R.id.catchupItemName);
+            time.setText(Catchup.programRowTime(program.startMs, program.stopMs));
+            name.setText(program.title == null || program.title.isEmpty() ? "未命名节目" : program.title);
             return view;
         }
     }

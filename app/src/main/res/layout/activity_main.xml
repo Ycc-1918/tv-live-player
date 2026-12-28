@@ -235,90 +235,171 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 回看时段 -->
+        <!-- 回看：进度条 + 底部节目单 -->
     <FrameLayout
         android:id="@+id/catchupOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#B8050810"
+        android:background="@android:color/transparent"
         android:visibility="gone">
 
         <LinearLayout
-            android:layout_width="620dp"
+            android:id="@+id/catchupBarPanel"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:background="@drawable/panel_bg"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/catchup_bar_bg"
             android:orientation="vertical"
-            android:paddingStart="28dp"
-            android:paddingTop="20dp"
-            android:paddingEnd="28dp"
-            android:paddingBottom="14dp">
-
-            <TextView
-                android:id="@+id/catchupTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:text="回看"
-                android:textColor="#FFFFFFFF"
-                android:textSize="25sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/catchupSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="#FF9DBCE0"
-                android:textSize="13sp" />
+            android:paddingStart="20dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/catchupPrevDate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp"
-                    android:text="◀"
-                    android:textColor="#FF7FB8FF"
-                    android:textSize="20sp" />
-
-                <TextView
-                    android:id="@+id/catchupDate"
+                    android:id="@+id/catchupBarTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:gravity="center"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="回看"
                     android:textColor="#FFFFFFFF"
-                    android:textSize="22sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/catchupNextDate"
+                    android:id="@+id/catchupBarWindow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingStart="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp"
-                    android:text="▶"
-                    android:textColor="#FF7FB8FF"
-                    android:textSize="20sp" />
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#FFA0BCDE"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/catchupBarTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="#FFFFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/catchupSeek"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:layout_marginTop="2dp"
+                android:clickable="false"
+                android:focusable="false"
+                android:max="1000"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                android:progressBackgroundTint="#66FFFFFF"
+                android:progressTint="#FF4A9DFF"
+                android:splitTrack="false"
+                android:thumbTint="#FFFFFFFF" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/catchupRangeStart"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#FF92A6BE"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/catchupRangeEnd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#FF92A6BE"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/catchupBarHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:text="按左键继续往回拉 · 右键往回调 · OK 从此时回看 · 上键 节目单 · 返回 取消"
+                android:textColor="#FFC8D5E6"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/catchupListPanel"
+            android:layout_width="match_parent"
+            android:layout_height="124dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/catchup_list_bg"
+            android:orientation="vertical"
+            android:paddingStart="14dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="2dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="1dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/catchupListTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="回看节目单"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/catchupListHint"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="上下键选择 · OK 从节目开始回看 · 10 秒无操作自动关闭"
+                    android:textColor="#FFDCE6F3"
+                    android:textSize="9sp" />
             </LinearLayout>
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="288dp"
-                android:layout_marginTop="8dp">
+                android:layout_height="0dp"
+                android:layout_weight="1">
 
                 <ListView
                     android:id="@+id/catchupList"
@@ -331,8 +412,8 @@
                     android:focusable="true"
                     android:focusableInTouchMode="true"
                     android:listSelector="@drawable/list_selector"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp"
+                    android:paddingTop="0dp"
+                    android:paddingBottom="0dp"
                     android:scrollbars="none" />
 
                 <TextView
@@ -340,23 +421,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
-                    android:text="这一天没有可回看的时段"
-                    android:textColor="#FF9AA9BC"
-                    android:textSize="17sp"
+                    android:text="该频道暂无节目单，可用进度条选择"
+                    android:textColor="#FFE0E8F3"
+                    android:textSize="12sp"
                     android:visibility="gone" />
             </FrameLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="▲▼ 选择时段   OK 播放   ◀▶ 换日期   返回 取消"
-                android:textColor="#FF9AA9BC"
-                android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 设置 -->
+<!-- 设置 -->
     <FrameLayout
         android:id="@+id/settingsOverlay"
         android:layout_width="match_parent"

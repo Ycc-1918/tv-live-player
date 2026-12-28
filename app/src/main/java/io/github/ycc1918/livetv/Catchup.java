@@ -21,7 +21,7 @@ public final class Catchup {
     public static final int MAX_DAYS = 30;
     public static final int SLOT_MINUTES = 30;
     public static final long SLOT_MS = SLOT_MINUTES * 60L * 1000L;
-    private static final long DAY_MS = 24L * 60L * 60L * 1000L;
+    public static final long DAY_MS = 24L * 60L * 60L * 1000L;
     private static final TimeZone BEIJING = TimeZone.getTimeZone("Asia/Shanghai");
     private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
 
@@ -120,5 +120,36 @@ public final class Catchup {
         String date = formatBeijing(dayStartMs, "MM-dd EEE");
         String relative = daysAgo == 0 ? "今天" : (daysAgo == 1 ? "昨天" : daysAgo + "天前");
         return date + " · " + relative;
+    }
+
+    /** "今天 / 昨天 / 前天"（其他日期返回空串）。 */
+    public static String relativeDayLabel(long ms, long nowMs) {
+        long diff = Math.round((double) (startOfDay(nowMs) - startOfDay(ms)) / DAY_MS);
+        if (diff == 0) return "今天";
+        if (diff == 1) return "昨天";
+        if (diff == 2) return "前天";
+        return "";
+    }
+
+    /** 进度条光标的完整描述："12月27日 21:35 · 昨天"。 */
+    public static String detailedTimeLabel(long ms, long nowMs) {
+        String base = formatBeijing(ms, "M月d日 HH:mm");
+        String rel = relativeDayLabel(ms, nowMs);
+        return rel.isEmpty() ? base : base + " · " + rel;
+    }
+
+    /** 一段时间的起止时钟，例如 "20:07–21:47"。 */
+    public static String clockRange(long startMs, long endMs) {
+        return formatBeijing(startMs, "HH:mm") + "–" + formatBeijing(endMs, "HH:mm");
+    }
+
+    /** 节目单一行的时间前缀，例如 "12-27 20:07–21:47"。 */
+    public static String programRowTime(long startMs, long endMs) {
+        return formatBeijing(startMs, "MM-dd HH:mm") + "–" + formatBeijing(endMs, "HH:mm");
+    }
+
+    /** 回看播放 OSD 用的时间范围，例如 "12-27 20:07 – 21:47"。 */
+    public static String rangeLabel(long startMs, long endMs) {
+        return formatBeijing(startMs, "MM-dd HH:mm") + " – " + formatBeijing(endMs, "HH:mm");
     }
 }
