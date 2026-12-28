@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10
+- Limit the catch-up timeline to the latest 12 hours (short tick labels in hours/minutes).
+- Keep the translucent programme list to the bottom-left half of the screen (width 50%, height <= 1/4).
+- Update unit-independent layout logic and README for both changes.
+
 ## 1.0.9
 - Redesign catch-up: press LEFT on the main screen to open a bottom timeline
   slider (7-day window by default, 1-minute steps, hold to accelerate).
