@@ -12,9 +12,9 @@ import java.util.TimeZone;
 /**
  * IPTV 回看（catchup）的时间窗口与 URL 生成。
  *
- * 当前山东移动单播源的实际保留时间实测为 7 天（144 小时可取，168 小时边缘，
- * 192 小时返回 404）；源里没有 catchup-days 时默认按最大可回看 7 天处理。
- * 如果 M3U 明确写了 catchup-days，则使用该值（限制在 1..30 天）。
+ * 界面中的回看进度条在 v1.0.10 起只显示最近 12 小时（见 MainActivity 的
+ * CATCHUP_WINDOW_MS）；源站实际可回看多久取决于其保留策略。
+ * M3U 的 catchup-days 会被解析并限制在 1..30 天，供时间计算与兼容使用。
  */
 public final class Catchup {
     public static final int DEFAULT_DAYS = 7;

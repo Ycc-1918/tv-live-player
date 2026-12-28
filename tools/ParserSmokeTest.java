@@ -19,30 +19,30 @@ public final class ParserSmokeTest {
 
     private static void testParseBasics() {
         String m3u = "\uFEFF#EXTM3U\n"
-                + "#EXTINF:-1 tvg-id=\"cctv1\" group-title=\"央视\",CCTV-1 综合\n"
+                + "#EXTINF:-1 tvg-id=\"demo1\" group-title=\"演示分类A\",演示频道1\n"
                 + "igmp://239.0.0.1:5000\n"
-                + "#EXTINF:-1 tvg-name=\"CCTV2\" group-title=\"央视\" http-user-agent=\"UA/1.0\" http-referrer=\"http://ref\"\n"
+                + "#EXTINF:-1 tvg-name=\"演示频道2\" group-title=\"演示分类A\" http-user-agent=\"UA/1.0\" http-referrer=\"http://ref\"\n"
                 + "rtp://239.0.0.2:5002|User-Agent=OptUA&Referer=http%3A%2F%2Fopt\n"
                 + "#EXTINF:-1,\n"
                 + "rtsp://10.0.0.1/live/ch1\n"
-                + "#EXTINF:-1 group-title=\"地方\",湖南卫视\n"
-                + "#EXTGRP:卫视\n"
+                + "#EXTINF:-1 group-title=\"演示分类C\",演示频道3\n"
+                + "#EXTGRP:演示分类B\n"
                 + "#EXTVLCOPT:http-user-agent=UA/2.0\n"
                 + "http://example.com/hn.m3u8?x=1\n"
-                + "#EXTINF:-1 group-title=\"地方\",湖南卫视\n"
+                + "#EXTINF:-1 group-title=\"演示分类C\",演示频道3\n"
                 + "http://example.com/hn.m3u8?x=1\n"
                 + "http://example.com/unnamed.ts\n";
 
         List<Channel> list = M3uParser.parse(m3u);
         check(list.size() == 5, "channel count should be 5 after dedupe, got " + list.size());
-        check(list.get(0).name.equals("CCTV-1 综合"), "first name");
+        check(list.get(0).name.equals("演示频道1"), "first name");
         check(list.get(0).url.equals("udp://@239.0.0.1:5000"), "igmp normalized");
-        check(list.get(0).group.equals("央视"), "first group");
+        check(list.get(0).group.equals("演示分类A"), "first group");
         check(list.get(0).tag.equals("组播"), "first tag");
         check(list.get(0).number == 1, "first number");
 
         Channel c2 = list.get(1);
-        check(c2.name.equals("CCTV2"), "tvg-name fallback, got " + c2.name);
+        check(c2.name.equals("演示频道2"), "tvg-name fallback, got " + c2.name);
         check(c2.url.equals("rtp://@239.0.0.2:5002"), "rtp normalized");
         check("OptUA".equals(c2.userAgent), "line option UA wins, got " + c2.userAgent);
         check("http://opt".equals(c2.referrer), "line option referrer decoded, got " + c2.referrer);
@@ -55,8 +55,8 @@ public final class ParserSmokeTest {
         check(c3.tag.equals("RTSP"), "rtsp tag");
 
         Channel c4 = list.get(3);
-        check(c4.name.equals("湖南卫视"), "c4 name");
-        check(c4.group.equals("地方"), "group-title wins over EXTGRP");
+        check(c4.name.equals("演示频道3"), "c4 name");
+        check(c4.group.equals("演示分类C"), "group-title wins over EXTGRP");
         check("UA/2.0".equals(c4.userAgent), "EXTVLCOPT UA, got " + c4.userAgent);
         check(c4.tag.equals("HLS"), "hls tag, got " + c4.tag);
         check(c4.number == 4, "fourth number");
@@ -67,9 +67,9 @@ public final class ParserSmokeTest {
         check(c5.number == 5, "fifth number");
 
         List<Channel> withExtGroup = M3uParser.parse(
-                "#EXTM3U\n#EXTINF:-1,测试台\n#EXTGRP:卫视\n#EXTVLCOPT:http-referrer=http://r.example/\nudp://239.9.9.9:1234\n");
+                "#EXTM3U\n#EXTINF:-1,测试台\n#EXTGRP:演示分类B\n#EXTVLCOPT:http-referrer=http://r.example/\nudp://239.9.9.9:1234\n");
         check(withExtGroup.size() == 1, "extgroup count");
-        check(withExtGroup.get(0).group.equals("卫视"), "EXTGRP used when group-title absent");
+        check(withExtGroup.get(0).group.equals("演示分类B"), "EXTGRP used when group-title absent");
         check(withExtGroup.get(0).url.equals("udp://@239.9.9.9:1234"), "udp multicast @ added");
         check(withExtGroup.get(0).tag.equals("组播"), "udp multicast tag");
         check("http://r.example/".equals(withExtGroup.get(0).referrer), "EXTVLCOPT referrer");
@@ -80,7 +80,7 @@ public final class ParserSmokeTest {
         check(!M3uParser.isMulticastUrl(unicast.get(0).url), "unicast not multicast lock");
 
         List<String> order = M3uParser.groupOrder(list);
-        check(order.equals(Arrays.asList("央视", "未分组", "地方")), "group order, got " + order);
+        check(order.equals(Arrays.asList("演示分类A", "未分组", "演示分类C")), "group order, got " + order);
     }
 
     private static void testNormalize() {
@@ -109,21 +109,21 @@ public final class ParserSmokeTest {
         check(M3uParser.looksLikeHls("#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nseg.ts"), "hls target duration");
         check(M3uParser.looksLikeHls("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nlow.m3u8"), "hls master");
         check(M3uParser.looksLikeHls("#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:1\n"), "hls media sequence");
-        check(!M3uParser.looksLikeHls("#EXTM3U\n#EXTINF:-1,CCTV\nhttp://x/a.m3u8\n"), "iptv m3u is not single hls");
+        check(!M3uParser.looksLikeHls("#EXTM3U\n#EXTINF:-1,演示频道\nhttp://x/a.m3u8\n"), "iptv m3u is not single hls");
         check(!M3uParser.looksLikeHls(null), "null not hls");
     }
 
     private static void testSourceLoader() throws Exception {
-        SourceLoader.LoadedSource hls = SourceLoader.load("http://example.com/live/cctv1.m3u8?token=1");
+        SourceLoader.LoadedSource hls = SourceLoader.load("http://example.com/live/demo1.m3u8?token=1");
         check(hls.label.equals("HLS 地址"), "hls label, got " + hls.label);
-        check("http://example.com/live/cctv1.m3u8?token=1".equals(hls.sourceUrl), "hls sourceUrl");
+        check("http://example.com/live/demo1.m3u8?token=1".equals(hls.sourceUrl), "hls sourceUrl");
         List<Channel> hlsChannels = M3uParser.parse(hls.m3u);
         check(hlsChannels.size() == 1, "hls single channel");
-        check(hlsChannels.get(0).name.equals("cctv1"), "hls name, got " + hlsChannels.get(0).name);
+        check(hlsChannels.get(0).name.equals("demo1"), "hls name, got " + hlsChannels.get(0).name);
         check(hlsChannels.get(0).group.equals("网络直播"), "hls group");
         check(hlsChannels.get(0).tag.equals("HLS"), "hls tag");
 
-        SourceLoader.LoadedSource local = SourceLoader.load("#EXTM3U\n#EXTINF:-1,CCTV\nhttp://x/a\n");
+        SourceLoader.LoadedSource local = SourceLoader.load("#EXTM3U\n#EXTINF:-1,演示频道\nhttp://x/a\n");
         check(local.label.equals("本地输入"), "local label");
         check(local.sourceUrl == null, "local sourceUrl null");
         check(!local.m3u.isEmpty(), "local m3u kept");
@@ -135,8 +135,8 @@ public final class ParserSmokeTest {
     private static void testCatchup() {
         List<Channel> list = M3uParser.parse(
                 "#EXTM3U\n"
-                        + "#EXTINF:-1 catchup=\"default\" catchup-days=\"3\" group-title=\"央视\" "
-                        + "catchup-source=\"http://example.com/catchup?startTime=${(b)10}&endTime=${(e)10}\",CCTV1\n"
+                        + "#EXTINF:-1 catchup=\"default\" catchup-days=\"3\" group-title=\"演示分类A\" "
+                        + "catchup-source=\"http://example.com/catchup?startTime=${(b)10}&endTime=${(e)10}\",演示频道1\n"
                         + "http://example.com/live1.m3u8\n"
                         + "#EXTINF:-1 catchup-source=\"http://example.com/play?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}\",PlaySeek\n"
                         + "http://example.com/live2.m3u8\n"
@@ -195,29 +195,29 @@ public final class ParserSmokeTest {
         check(M3uParser.parseEpgUrl("#EXTM3U\n#EXTINF:-1,A\nhttp://a") == null, "no epg returns null");
         List<Channel> epgChannels = M3uParser.parse(
                 "#EXTM3U url-tvg=\"https://example.com/epg.xml.gz\"\n"
-                        + "#EXTINF:-1 tvg-id=\"id1\" tvg-name=\"CCTV1\" group-title=\"央视\",CCTV1\n"
+                        + "#EXTINF:-1 tvg-id=\"id1\" tvg-name=\"演示频道1\" group-title=\"演示分类A\",演示频道1\n"
                         + "http://example.com/a.m3u8\n");
         check("id1".equals(epgChannels.get(0).tvgId), "tvg-id preserved");
-        check("CCTV1".equals(epgChannels.get(0).tvgName), "tvg-name preserved");
+        check("演示频道1".equals(epgChannels.get(0).tvgName), "tvg-name preserved");
         long t = EpgData.parseXmltvTime("20261228200300 +0800");
         check(t == java.time.Instant.parse("2026-12-28T12:03:00Z").toEpochMilli(), "xmltv +0800 time");
         check(EpgData.parseXmltvTime("20261228200300 +0000")
                         == java.time.Instant.parse("2026-12-28T20:03:00Z").toEpochMilli(),
                 "xmltv offset time");
-        check("cctv1综合".equals(EpgData.normalize("CCTV-1 综合")), "epg normalize");
+        check("演示频道1".equals(EpgData.normalize("演示频道1")), "epg normalize");
         EpgData epg = new EpgData();
-        epg.ensureChannel("CCTV1");
-        epg.addAlias("CCTV1", "CCTV1");
-        epg.addAlias("CCTV-1 综合", "CCTV1");
+        epg.ensureChannel("演示频道1");
+        epg.addAlias("演示频道1", "演示频道1");
+        epg.addAlias("演示频道1", "演示频道1");
         long now = java.time.Instant.parse("2026-12-28T14:11:00Z").toEpochMilli(); // 22:11 Beijing
-        epg.addProgram("CCTV1", new EpgData.Program("中华考工记Ⅱ(3)", now - 124 * 60000L, now - 24 * 60000L));
-        epg.addProgram("CCTV1", new EpgData.Program("晚间新闻", now - 11 * 60000L, now + 27 * 60000L));
+        epg.addProgram("演示频道1", new EpgData.Program("演示节目甲", now - 124 * 60000L, now - 24 * 60000L));
+        epg.addProgram("演示频道1", new EpgData.Program("演示节目乙", now - 11 * 60000L, now + 27 * 60000L));
         epg.finish();
-        Channel viaAlias = new Channel("CCTV1 HD", "http://example.com/a.m3u8", "央视", "HTTP",
-                null, null, 1, null, 0, null, "CCTV-1 综合");
+        Channel viaAlias = new Channel("演示频道1 HD", "http://example.com/a.m3u8", "演示分类A", "HTTP",
+                null, null, 1, null, 0, null, "演示频道1");
         List<EpgData.Program> programs = epg.findPrograms(viaAlias, now - 7 * Catchup.DAY_MS, now);
         check(programs.size() == 1, "epg filter completed within window, got " + programs.size());
-        check("中华考工记Ⅱ(3)".equals(programs.get(0).title), "epg program title");
+        check("演示节目甲".equals(programs.get(0).title), "epg program title");
         check("12月27日 21:35 · 昨天".equals(Catchup.detailedTimeLabel(
                         java.time.Instant.parse("2026-12-27T13:35:00Z").toEpochMilli(), now)),
                 "detailed cursor label");

@@ -1,4 +1,4 @@
-# TV Live Player · 电视直播
+﻿# TV Live Player · 电视直播
 
 一个轻量、无内置直播源的 **Android TV / 电视端 IPTV 播放器**。使用 Java 和 LibVLC 构建，只依赖平台 Activity/ListView，没有 AppCompat、Compose 或播放器封装库。
 
@@ -25,16 +25,14 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
   - 上下 / 频道键按总频道号快速换台（首尾循环）；
   - OK 短按呼出左侧 **320dp 半透明频道列表**，浏览时当前直播继续播放，不中断声音和画面；**10 秒无操作自动收起列表并继续播放当前频道**；
   - 上下移动只改变高亮，按 OK 才真正切换；选中当前频道不会重新加载；
-  - 列表顶部为可横向滚动的分类标签（央视 / 山东 / 卫视……），左右键切换分类；
+  - 列表顶部为可横向滚动的分类标签（由 M3U 的 group-title 自动生成），左右键切换分类；
   - 数字键输入频道号，长按 OK 或 MENU/SETTINGS 打开设置；
   - 记住上次播放的频道。
-- **可回看频道支持时移回看**
-  - 主画面按 **左键** 呼出底部回看进度条（12 小时窗口）：12 小时窗口，左旧右新，每按一次左键回退 1 分钟，长按加速，右键往回调；
-  - 按 OK 从光标时间开始回看；回看选择中按 **上键** 在屏幕底部 1/4 内打开**透明节目单**（来自 M3U 的 `url-tvg` XMLTV EPG），按节目选择、OK 从节目开头回看、10 秒无操作自动关闭；
-  - 回看播放中按返回键回到直播；不支持 `catchup-source` 的频道会提示“当前频道不支持回看”。
-
-- **EPG 节目单与回看（v1.0.10）**
-  - 解析 M3U 头部 `url-tvg` 指定的 XMLTV EPG，缓存解析结果，按 tvg-id / tvg-name / 频道名匹配节目；
+- **可回看频道支持时移回看（v1.0.10）**
+  - 主画面按 **左键** 呼出底部回看进度条，窗口固定为**最近 12 小时**，左端最早、右端是“现在”；每按一次左键回退 1 分钟，长按加速，右键往回调；
+  - 按 OK 从光标时间开始回看（单次约 1 小时、最多到当前时间）；返回取消，回看播放中按返回回到直播；
+  - 回看选择中按 **上键**，在屏幕**底部左侧半屏**（宽 50%、高不超过屏高 1/4）打开半透明 **EPG 节目单**：上下选节目，OK 从节目开头回看，10 秒无操作自动关闭；没有匹配到 EPG 的频道仍可用进度条；
+  - EPG 来自 M3U 的 `url-tvg` / `x-tvg-url` XMLTV，缓存 6 小时并在失败时回退旧缓存，按 tvg-id / tvg-name / 频道名匹配；不支持 `catchup-source` 的频道提示“当前频道不支持回看”。
 - **广泛的协议与格式支持**
   - 基于 LibVLC 3.6.5：HTTP/HTTPS、HLS、RTSP、UDP/RTP 组播与单播等；
   - 播放组播地址时持有 Android `MulticastLock`。
@@ -109,7 +107,7 @@ tools/gen_assets.py                # 图标与 TV banner 生成脚本
 
 - 最新 Release APK：[Releases · TV Live Player](https://github.com/Ycc-1918/tv-live-player/releases/latest)
 - 文件名：`TVLivePlayer-1.0.10.apk`
-- SHA-256：`62B917ECF98FC0527852927D1B06B3B9C8F089B5EC77B66D18C308B5F148DCBF`
+- SHA-256：`72808899FAD11252D2FCBBBE3EE00E7F1EDC379B43E93774166A5EE0CBDF306F`
 - 适用：Android TV 5.0+、ARM（`arm64-v8a` / `armeabi-v7a`）
 - 这是干净的公开版，包名 `io.github.ycc1918.livetv`；不包含任何直播源，首次打开需自行导入 M3U / 订阅地址
 
@@ -192,6 +190,14 @@ java -cp build/parser-test io.github.ycc1918.livetv.ParserSmokeTest
 - 播放内核为 VideoLAN 的 [LibVLC for Android](https://www.videolan.org/vlc/libvlc.html)（LGPL-2.1-or-later）；AndroidX Annotation 采用 Apache-2.0。发布二进制前请阅读并遵守 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 中的许可说明。
 - 本项目与任何电视品牌、运营商或机顶盒厂商无关。
 
+## 合规声明（Disclaimer）
+
+- 本项目仅是一个通用的本地 M3U/M3U8 播放器：**不内置、不提供、不托管、不推荐任何直播源、订阅地址、EPG 地址或频道列表**，仓库和 APK 中都不包含任何真实频道。
+- 软件中的示例频道、分类和节目名称均为虚构演示数据；界面截图为按布局绘制的示意图，不包含真实节目画面或台标。
+- 使用者需自行确保所导入的直播源、EPG 及节目内容拥有合法授权并遵守当地法律法规；作者不对第三方内容的合法性、可用性或使用后果负责。
+- 本项目不破解、不绕过任何 DRM/CAS 或运营商认证，与任何电视品牌、运营商、广播机构或机顶盒厂商无关。
+- 请勿将本项目用于传播未经授权的广播内容或任何违法用途。
+
 ## English overview
 
-TV Live Player is a small Android TV IPTV player written in Java with LibVLC. It accepts M3U/M3U8 playlists from a built-in LAN web page (paste, file upload, or subscription URL), supports HTTP/HLS/RTSP/UDP/RTP, and is designed for D-pad remotes: the OK button opens a 320dp translucent sidebar with scrollable category tabs while the current live stream keeps playing. Channels that provide a `catchup-source` template also support catch-up playback: press LEFT on the main screen, pick a date and a 30-minute slot within the available look-back window. It fixes several real-device issues around LibVLC URL handling, buffering overlays, and audio-only/black-screen playback. No channels or streams are bundled; use only sources you are authorized to access.
+TV Live Player is a small Android TV live-streaming player written in Java with LibVLC. It accepts user-supplied M3U/M3U8 playlists through a built-in LAN web page (paste, file upload, or subscription URL), supports HTTP/HLS/RTSP/UDP/RTP, and is designed for D-pad remotes. The OK button opens a 320dp translucent sidebar with scrollable category tabs while the current stream keeps playing. For channels whose playlist entries include a `catchup-source` template, LEFT opens a 12-hour timeline slider at the bottom, and UP opens a translucent EPG programme guide in the bottom-left quarter (at most quarter-screen height). EPG data comes from the playlist's `url-tvg` XMLTV entry and is cached locally. No channels, streams, or EPG feeds are bundled; the project is a generic player and does not endorse or facilitate access to unauthorized content. Use it only with sources you are authorized to access.

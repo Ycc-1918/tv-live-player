@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
             return;
         }
         mediaPlayer = new MediaPlayer(libVLC);
-        // 用 TextureView 渲染画面，避免部分索尼电视上 SurfaceView 黑屏但声音正常。
+        // 用 TextureView 渲染画面，避免部分电视设备上 SurfaceView 黑屏但声音正常。
         mediaPlayer.attachViews(videoLayout, null, false, true);
         mediaPlayer.setEventListener(new MediaPlayer.EventListener() {
             @Override
