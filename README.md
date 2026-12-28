@@ -6,7 +6,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 
 ![主界面示意图](docs/screenshots/main-screen.png)
 
-> 上图为按 v1.0.6 起的界面布局参数绘制的示意图（非实机截图）；v1.0.10 的回看进度条与底部透明节目单见下方说明。
+> 上图为按 v1.0.6 起的界面布局参数绘制的示意图（非实机截图）；v1.0.11 的回看进度条与底部透明节目单见下方说明。
 
 ---
 
@@ -28,7 +28,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
   - 列表顶部为可横向滚动的分类标签（由 M3U 的 group-title 自动生成），左右键切换分类；
   - 数字键输入频道号，长按 OK 或 MENU/SETTINGS 打开设置；
   - 记住上次播放的频道。
-- **可回看频道支持时移回看（v1.0.10）**
+- **可回看频道支持时移回看（v1.0.11）**
   - 主画面按 **左键** 呼出底部回看进度条，窗口固定为**最近 12 小时**，左端最早、右端是“现在”；每按一次左键回退 1 分钟，长按加速，右键往回调；
   - 按 OK 从光标时间开始回看（单次约 1 小时、最多到当前时间）；返回取消，回看播放中按返回回到直播；
   - 回看选择中按 **上键**，在屏幕**底部左侧半屏**（宽 50%、高不超过屏高 1/4）打开半透明 **EPG 节目单**：上下选节目，OK 从节目开头回看，10 秒无操作自动关闭；没有匹配到 EPG 的频道仍可用进度条；
@@ -58,7 +58,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 | MENU / SETTINGS | 打开设置 |
 | 数字键（主画面） | 输入总频道号，停顿约 1.2 秒后跳转 |
 
-## 回看（Catch-up · v1.0.10）
+## 回看（Catch-up · v1.0.11）
 
 - 仅带 `catchup-source` 的频道可用；**回看进度条只显示最近 12 小时**：左端 12 小时前，右端现在。每按一次左键退 1 分钟，长按加速（5/15/30/60 分钟），右键往回调；OK 从光标时刻回看约 1 小时，返回取消。
 - **回看选择中按上键**：屏幕**底部左侧**弹出透明节目单（宽为屏幕一半 50%，高 124dp 且不超过屏高 1/4），按 EPG 节目排列：上下选择、OK 从节目开头回看并关闭列表；10 秒无操作自动关闭回到进度条；返回关闭列表。
@@ -106,8 +106,8 @@ tools/gen_assets.py                # 图标与 TV banner 生成脚本
 ## 下载 APK
 
 - 最新 Release APK：[Releases · TV Live Player](https://github.com/Ycc-1918/tv-live-player/releases/latest)
-- 文件名：`TVLivePlayer-1.0.10.apk`
-- SHA-256：`72808899FAD11252D2FCBBBE3EE00E7F1EDC379B43E93774166A5EE0CBDF306F`
+- 文件名：`TVLivePlayer-1.0.11.apk`
+- SHA-256：`3096E6505B715295D55E42C4F47C793FD89A9CA33F5C0ACA1C8D9308008F6402`
 - 适用：Android TV 5.0+、ARM（`arm64-v8a` / `armeabi-v7a`）
 - 这是干净的公开版，包名 `io.github.ycc1918.livetv`；不包含任何直播源，首次打开需自行导入 M3U / 订阅地址
 

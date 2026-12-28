@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
     private boolean catchupSelecting;
     private boolean catchupListVisible;
     private boolean swallowUpUntilRelease;
+    private boolean swallowConfirmUntilRelease;
     private EpgRepository epgRepository;
     private EpgData epgData;
     private String epgUrl = "";
@@ -306,7 +307,7 @@ public class MainActivity extends Activity {
             return;
         }
         mediaPlayer = new MediaPlayer(libVLC);
-        // 用 TextureView 渲染画面，避免部分电视设备上 SurfaceView 黑屏但声音正常。
+        // 用 TextureView 渲染画面，避免部分索尼电视上 SurfaceView 黑屏但声音正常。
         mediaPlayer.attachViews(videoLayout, null, false, true);
         mediaPlayer.setEventListener(new MediaPlayer.EventListener() {
             @Override
@@ -428,6 +429,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(refreshVideoTask);
         handler.removeCallbacks(videoFallbackTask);
         okLongPressTriggered = false;
+        swallowConfirmUntilRelease = false;
         dismissCatchupUi();
         cancelDigitInput();
         hideOsd();
@@ -823,6 +825,7 @@ public class MainActivity extends Activity {
         catchupSelecting = true;
         catchupListVisible = false;
         swallowUpUntilRelease = false;
+        swallowConfirmUntilRelease = false;
         catchupBarTitle.setText("回看 · " + currentChannel.name);
         catchupBarWindow.setText("可回看 12 小时");
         catchupRangeStart.setText("12 小时前 · " + Catchup.formatBeijing(catchupWindowStartMs, "HH:mm"));
@@ -1426,6 +1429,13 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        // 在回看进度条/节目单里按 OK 会立刻关闭回看浮层并开始回看；
+        // 同一次按键的 ACTION_UP 不能漏给主画面去触发频道列表。
+        if (swallowConfirmUntilRelease && isConfirmKey(keyCode)) {
+            if (action == KeyEvent.ACTION_UP) swallowConfirmUntilRelease = false;
+            return true;
+        }
+
         if (swallowUpUntilRelease) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                 if (action == KeyEvent.ACTION_UP) swallowUpUntilRelease = false;
@@ -1441,8 +1451,11 @@ public class MainActivity extends Activity {
                     return super.dispatchKeyEvent(event);
                 }
                 if (isConfirmKey(keyCode)) {
-                    if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                        onCatchupProgramChosen(catchupList.getSelectedItemPosition());
+                    if (action == KeyEvent.ACTION_DOWN) {
+                        swallowConfirmUntilRelease = true;
+                        if (event.getRepeatCount() == 0) {
+                            onCatchupProgramChosen(catchupList.getSelectedItemPosition());
+                        }
                     }
                     return true;
                 }
@@ -1468,8 +1481,9 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 if (isConfirmKey(keyCode)) {
-                    if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                        selectCatchupAtCursor();
+                    if (action == KeyEvent.ACTION_DOWN) {
+                        swallowConfirmUntilRelease = true;
+                        if (event.getRepeatCount() == 0) selectCatchupAtCursor();
                     }
                     return true;
                 }

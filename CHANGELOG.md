@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.11
+- Fix the channel list appearing together with the catch-up screen when confirming a catch-up time or a programme with OK. The same key-up event that ended the catch-up overlay was reaching the main screen; the confirm key is now consumed until release after being handled by the catch-up overlay.
+
 ## 1.0.10
 - Limit the catch-up timeline to the latest 12 hours (short tick labels in hours/minutes).
 - Keep the translucent programme list to the bottom-left half of the screen (width 50%, height <= 1/4).
