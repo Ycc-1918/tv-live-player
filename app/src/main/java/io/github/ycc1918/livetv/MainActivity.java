@@ -11,11 +11,13 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -84,12 +86,28 @@ public class MainActivity extends Activity {
     private TextView settingsProgress;
     private TextView settingsConfigUrls;
     private Button btnCloseSettings;
+    private View catchupOverlay;
+    private TextView catchupTitle;
+    private TextView catchupSubtitle;
+    private TextView catchupDate;
+    private TextView catchupPrevDate;
+    private TextView catchupNextDate;
+    private ListView catchupList;
+    private TextView catchupEmpty;
 
     private ChannelAdapter adapter;
+    private CatchupSlotAdapter catchupAdapter;
     private final List<Channel> allChannels = new ArrayList<>();
     private final List<String> groups = new ArrayList<>();
     private final List<Channel> visibleChannels = new ArrayList<>();
+    private final List<String> catchupSlotLabels = new ArrayList<>();
+    private final List<long[]> catchupSlots = new ArrayList<>();
     private int groupIndex = 0;
+    private int catchupDays = Catchup.DEFAULT_DAYS;
+    private int catchupDayOffset = 0;
+    private long catchupSlotStart;
+    private long catchupSlotEnd;
+    private boolean catchupPlayback;
     private Channel currentChannel;
     private boolean playbackStarted;
     private boolean softwareDecodeFallback;
@@ -108,7 +126,8 @@ public class MainActivity extends Activity {
         public void run() {
             if (wizardOverlay.getVisibility() == View.VISIBLE
                     || channelOverlay.getVisibility() == View.VISIBLE
-                    || settingsOverlay.getVisibility() == View.VISIBLE) {
+                    || settingsOverlay.getVisibility() == View.VISIBLE
+                    || catchupOverlay.getVisibility() == View.VISIBLE) {
                 return;
             }
             okLongPressTriggered = true;
@@ -168,7 +187,11 @@ public class MainActivity extends Activity {
             if (mediaPlayer.getVideoTracksCount() <= 0) return;
             softwareDecodeFallback = true;
             showStatus("视频画面没有出现，正在切换软件解码…", true);
-            playChannel(currentChannel);
+            if (catchupPlayback) {
+                playCatchup(currentChannel, catchupSlotStart, catchupSlotEnd);
+            } else {
+                playChannel(currentChannel);
+            }
         }
     };
 
@@ -214,7 +237,17 @@ public class MainActivity extends Activity {
         settingsProgress = (TextView) findViewById(R.id.settingsProgress);
         settingsConfigUrls = (TextView) findViewById(R.id.settingsConfigUrls);
         btnCloseSettings = (Button) findViewById(R.id.btnCloseSettings);
+        catchupOverlay = findViewById(R.id.catchupOverlay);
+        catchupTitle = (TextView) findViewById(R.id.catchupTitle);
+        catchupSubtitle = (TextView) findViewById(R.id.catchupSubtitle);
+        catchupDate = (TextView) findViewById(R.id.catchupDate);
+        catchupPrevDate = (TextView) findViewById(R.id.catchupPrevDate);
+        catchupNextDate = (TextView) findViewById(R.id.catchupNextDate);
+        catchupList = (ListView) findViewById(R.id.catchupList);
+        catchupEmpty = (TextView) findViewById(R.id.catchupEmpty);
         channelList.setAdapter(adapter);
+        catchupAdapter = new CatchupSlotAdapter();
+        catchupList.setAdapter(catchupAdapter);
     }
 
     private void initVlc() {
@@ -314,6 +347,12 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        catchupList.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                playCatchupSlot(position);
+            }
+        });
     }
 
     @Override
@@ -342,6 +381,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(refreshVideoTask);
         handler.removeCallbacks(videoFallbackTask);
         okLongPressTriggered = false;
+        if (catchupOverlay != null) catchupOverlay.setVisibility(View.GONE);
         cancelDigitInput();
         hideOsd();
         hideStatus();
@@ -400,6 +440,10 @@ public class MainActivity extends Activity {
         allChannels.addAll(parsed);
         rebuildGroups();
         groupIndex = 0;
+        if (catchupOverlay != null) catchupOverlay.setVisibility(View.GONE);
+        catchupPlayback = false;
+        catchupSlotStart = 0L;
+        catchupSlotEnd = 0L;
         if (channelOverlay.getVisibility() == View.VISIBLE) {
             cancelChannelListAutoClose();
             channelOverlay.setVisibility(View.GONE);
@@ -453,6 +497,26 @@ public class MainActivity extends Activity {
 
     private void playChannel(Channel channel) {
         if (channel == null) return;
+        catchupPlayback = false;
+        catchupSlotStart = 0L;
+        catchupSlotEnd = 0L;
+        startPlayback(channel, channel.url);
+    }
+
+    private void playCatchup(Channel channel, long startMs, long endMs) {
+        if (channel == null) return;
+        String url = Catchup.buildUrl(channel, startMs, endMs);
+        if (url == null) {
+            showChannelOsd(channel, "当前频道不支持回看", 2600);
+            return;
+        }
+        catchupPlayback = true;
+        catchupSlotStart = startMs;
+        catchupSlotEnd = endMs;
+        startPlayback(channel, url);
+    }
+
+    private void startPlayback(Channel channel, String url) {
         cancelDigitInput();
         currentChannel = channel;
         playbackStarted = false;
@@ -464,9 +528,9 @@ public class MainActivity extends Activity {
             return;
         }
 
-        updateMulticastLock(channel.url);
+        updateMulticastLock(url);
         try {
-            Media media = new Media(libVLC, Uri.parse(channel.url));
+            Media media = new Media(libVLC, Uri.parse(url));
             media.setHWDecoderEnabled(!softwareDecodeFallback, false);
             media.addOption(":network-caching=1200");
             if (channel.userAgent != null) {
@@ -475,7 +539,7 @@ public class MainActivity extends Activity {
             if (channel.referrer != null) {
                 media.addOption(":http-referrer=" + channel.referrer);
             }
-            if (channel.url.toLowerCase(Locale.US).startsWith("rtsp://")) {
+            if (url.toLowerCase(Locale.US).startsWith("rtsp://")) {
                 media.addOption(":rtsp-tcp");
             }
             mediaPlayer.setMedia(media);
@@ -487,8 +551,13 @@ public class MainActivity extends Activity {
             handler.postDelayed(refreshVideoTask, 1100);
             store.setLastChannelId(channel.id);
             lastLoadedChannelId = channel.id;
-            showChannelOsd(channel, "正在连接…", 0);
-            showStatus("正在连接「" + channel.name + "」…", true);
+            if (catchupPlayback) {
+                showOsd("回看 · " + channel.name, "正在连接…", 0);
+                showStatus("正在连接回看「" + channel.name + "」…", true);
+            } else {
+                showChannelOsd(channel, "正在连接…", 0);
+                showStatus("正在连接「" + channel.name + "」…", true);
+            }
         } catch (Throwable t) {
             hideOsd();
             showStatus("无法播放「" + channel.name + "」\n" + describeError(t) + "\n" + errorHint(channel), false);
@@ -521,7 +590,8 @@ public class MainActivity extends Activity {
         switch (event.type) {
             case MediaPlayer.Event.Opening:
                 if (channel != null) {
-                    showStatus("正在连接「" + channel.name + "」…", true);
+                    showStatus((catchupPlayback ? "正在连接回看「" : "正在连接「")
+                            + channel.name + "」…", true);
                 }
                 break;
             case MediaPlayer.Event.Vout:
@@ -556,23 +626,37 @@ public class MainActivity extends Activity {
                 handler.postDelayed(refreshVideoTask, 500);
                 handler.postDelayed(videoFallbackTask, 4000);
                 if (channel != null) {
-                    showChannelOsd(channel, channel.group + " · " + channel.tag
-                            + "  |  长按 OK 进入设置", OSD_PLAYING_MS);
+                    if (catchupPlayback) {
+                        showOsd("回看 · " + channel.name,
+                                Catchup.slotLabel(catchupSlotStart, catchupSlotEnd)
+                                        + "  |  按返回回到直播", OSD_PLAYING_MS);
+                    } else {
+                        showChannelOsd(channel, channel.group + " · " + channel.tag
+                                + (Catchup.supports(channel) ? "  |  左键回看" : "")
+                                + "  |  长按 OK 进入设置", OSD_PLAYING_MS);
+                    }
                 }
                 break;
             case MediaPlayer.Event.EncounteredError:
                 playbackStarted = false;
                 handler.removeCallbacks(videoFallbackTask);
                 hideOsd();
-                showStatus("无法播放「" + (channel == null ? "当前频道" : channel.name) + "」\n"
-                        + errorHint(channel), false);
+                showStatus("无法播放" + (catchupPlayback ? "回看" : "")
+                        + "「" + (channel == null ? "当前频道" : channel.name) + "」\n"
+                        + (catchupPlayback
+                        ? "请确认该时段还在最大可回看时间内，或按返回回到直播换一个时段。"
+                        : errorHint(channel)), false);
                 break;
             case MediaPlayer.Event.EndReached:
                 playbackStarted = false;
                 handler.removeCallbacks(videoFallbackTask);
                 hideOsd();
-                showStatus("「" + (channel == null ? "当前频道" : channel.name)
-                        + "」播放结束\n按 OK 打开频道列表", false);
+                if (catchupPlayback) {
+                    showStatus("回看播放结束\n按返回回到直播", false);
+                } else {
+                    showStatus("「" + (channel == null ? "当前频道" : channel.name)
+                            + "」播放结束\n按 OK 打开频道列表", false);
+                }
                 break;
             case MediaPlayer.Event.Stopped:
             case MediaPlayer.Event.Paused:
@@ -665,6 +749,96 @@ public class MainActivity extends Activity {
     private void cancelDigitInput() {
         handler.removeCallbacks(digitCommitTask);
         if (digitBuffer.length() > 0) digitBuffer.setLength(0);
+    }
+
+    /** 主画面按左键：打开当前频道的回看时段面板（只对带 catchup-source 的频道）。 */
+    private void openCatchupOverlay() {
+        if (currentChannel == null || allChannels.isEmpty()) return;
+        if (!Catchup.supports(currentChannel)) {
+            showChannelOsd(currentChannel, "当前频道不支持回看", 2600);
+            return;
+        }
+        cancelDigitInput();
+        cancelChannelListAutoClose();
+        hideOsd();
+        catchupDays = Catchup.days(currentChannel);
+        long now = System.currentTimeMillis();
+        catchupDayOffset = 0;
+        if (catchupDays > 1 && Catchup.slotsForDay(Catchup.dayStart(now, 0), now, catchupDays).isEmpty()) {
+            catchupDayOffset = 1;
+        }
+        catchupTitle.setText("回看 · " + currentChannel.name);
+        catchupSubtitle.setText("可回看最近 " + catchupDays + " 天 · 30 分钟一段（无节目单，仅按时段）");
+        catchupOverlay.setVisibility(View.VISIBLE);
+        updateCatchupSlots();
+        catchupList.post(new Runnable() {
+            @Override
+            public void run() {
+                if (catchupList.getVisibility() == View.VISIBLE) {
+                    catchupList.requestFocus();
+                    catchupList.setSelection(0);
+                }
+            }
+        });
+    }
+
+    private void updateCatchupSlots() {
+        long now = System.currentTimeMillis();
+        int days = Math.max(1, catchupDays);
+        if (catchupDayOffset < 0) catchupDayOffset = 0;
+        if (catchupDayOffset > days - 1) catchupDayOffset = days - 1;
+        long dayStart = Catchup.dayStart(now, catchupDayOffset);
+        catchupDate.setText(Catchup.dateLabel(dayStart, catchupDayOffset));
+        catchupPrevDate.setAlpha(catchupDayOffset < days - 1 ? 1f : 0.25f);
+        catchupNextDate.setAlpha(catchupDayOffset > 0 ? 1f : 0.25f);
+        List<long[]> slots = Catchup.slotsForDay(dayStart, now, days);
+        catchupSlots.clear();
+        catchupSlots.addAll(slots);
+        catchupSlotLabels.clear();
+        for (long[] slot : slots) {
+            catchupSlotLabels.add(Catchup.slotLabel(slot[0], slot[1]));
+        }
+        catchupAdapter.notifyDataSetChanged();
+        boolean empty = slots.isEmpty();
+        catchupEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        catchupList.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (!empty) {
+            catchupList.setSelection(0);
+            catchupList.requestFocus();
+        }
+    }
+
+    /** 正数向更早的日期翻；负数向今天翻。 */
+    private void moveCatchupDate(int olderSteps) {
+        if (catchupOverlay.getVisibility() != View.VISIBLE) return;
+        int next = catchupDayOffset + olderSteps;
+        if (next < 0 || next > catchupDays - 1) return;
+        catchupDayOffset = next;
+        updateCatchupSlots();
+    }
+
+    private void closeCatchupOverlay() {
+        catchupOverlay.setVisibility(View.GONE);
+        restoreMainFocus();
+    }
+
+    private void playSelectedCatchupSlot() {
+        int position = catchupList.getSelectedItemPosition();
+        if (position >= 0 && position < catchupSlots.size()) {
+            playCatchupSlot(position);
+        }
+    }
+
+    private void playCatchupSlot(int position) {
+        if (currentChannel == null || position < 0 || position >= catchupSlots.size()) return;
+        long[] slot = catchupSlots.get(position);
+        closeCatchupOverlay();
+        playCatchup(currentChannel, slot[0], slot[1]);
+    }
+
+    private void exitCatchupToLive() {
+        if (!catchupPlayback || currentChannel == null) return;
+        playChannel(currentChannel);
     }
 
     private void switchChannel(int delta) {
@@ -814,7 +988,7 @@ public class MainActivity extends Activity {
 
     /** 从频道列表选择：选中当前频道时只关闭列表，不打断正在播放的直播。 */
     private void selectFromList(Channel chosen) {
-        boolean sameChannel = currentChannel != null && chosen.id == currentChannel.id;
+        boolean sameChannel = currentChannel != null && chosen.id == currentChannel.id && !catchupPlayback;
         closeChannelOverlay();
         if (!sameChannel) {
             playChannel(chosen);
@@ -824,6 +998,7 @@ public class MainActivity extends Activity {
     private void openSettings() {
         cancelChannelListAutoClose();
         channelOverlay.setVisibility(View.GONE);
+        catchupOverlay.setVisibility(View.GONE);
         updateSettingsInfo();
         settingsProgress.setVisibility(View.GONE);
         settingsProgress.setText("");
@@ -1002,6 +1177,9 @@ public class MainActivity extends Activity {
             cancelChannelListAutoClose();
             channelOverlay.setVisibility(View.GONE);
         }
+        if (catchupOverlay.getVisibility() == View.VISIBLE) {
+            catchupOverlay.setVisibility(View.GONE);
+        }
         if (settingsOverlay.getVisibility() != View.VISIBLE) {
             btnWizardSettings.requestFocus();
         }
@@ -1009,7 +1187,8 @@ public class MainActivity extends Activity {
 
     private void restoreMainFocus() {
         if (channelOverlay.getVisibility() == View.VISIBLE
-                || settingsOverlay.getVisibility() == View.VISIBLE) {
+                || settingsOverlay.getVisibility() == View.VISIBLE
+                || catchupOverlay.getVisibility() == View.VISIBLE) {
             return;
         }
         if (allChannels.isEmpty()) {
@@ -1056,6 +1235,23 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        if (catchupOverlay != null && catchupOverlay.getVisibility() == View.VISIBLE) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (action == KeyEvent.ACTION_DOWN) moveCatchupDate(1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (action == KeyEvent.ACTION_DOWN) moveCatchupDate(-1);
+                return true;
+            }
+            if (isConfirmKey(keyCode)) {
+                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    playSelectedCatchupSlot();
+                }
+                return true;
+            }
+        }
+
         // 列表打开期间，任何遥控器按键都算一次操作，重新计时 10 秒。
         if (channelOverlay.getVisibility() == View.VISIBLE) {
             scheduleChannelListAutoClose();
@@ -1073,7 +1269,8 @@ public class MainActivity extends Activity {
 
         boolean mainVisible = wizardOverlay.getVisibility() != View.VISIBLE
                 && channelOverlay.getVisibility() != View.VISIBLE
-                && settingsOverlay.getVisibility() != View.VISIBLE;
+                && settingsOverlay.getVisibility() != View.VISIBLE
+                && catchupOverlay.getVisibility() != View.VISIBLE;
         if (mainVisible) {
             if (isConfirmKey(keyCode)) {
                 if (action == KeyEvent.ACTION_DOWN) {
@@ -1092,6 +1289,10 @@ public class MainActivity extends Activity {
                 return true;
             }
             if (action == KeyEvent.ACTION_DOWN) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    openCatchupOverlay();
+                    return true;
+                }
                 if (isNavUpKey(keyCode)) {
                     switchChannel(-1);
                     return true;
@@ -1111,7 +1312,8 @@ public class MainActivity extends Activity {
                 }
             } else if (action == KeyEvent.ACTION_UP) {
                 if (isNavUpKey(keyCode) || isNavDownKey(keyCode) || digitForKey(keyCode) >= 0
-                        || keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS) {
+                        || keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS
+                        || keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                     return true;
                 }
             }
@@ -1128,6 +1330,14 @@ public class MainActivity extends Activity {
         }
         if (channelOverlay.getVisibility() == View.VISIBLE) {
             closeChannelOverlay();
+            return;
+        }
+        if (catchupOverlay.getVisibility() == View.VISIBLE) {
+            closeCatchupOverlay();
+            return;
+        }
+        if (catchupPlayback) {
+            exitCatchupToLive();
             return;
         }
         super.onBackPressed();
@@ -1157,6 +1367,36 @@ public class MainActivity extends Activity {
             return "请确认电视网口接入了 IPTV 组播网络，且路由器 / 光猫已启用组播代理（IGMP）。";
         }
         return "请检查直播源地址是否有效、网络是否正常。";
+    }
+
+    private final class CatchupSlotAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return catchupSlotLabels.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return catchupSlotLabels.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            TextView view;
+            if (convertView instanceof TextView) {
+                view = (TextView) convertView;
+            } else {
+                view = (TextView) LayoutInflater.from(MainActivity.this)
+                        .inflate(R.layout.item_catchup, parent, false);
+            }
+            view.setText(catchupSlotLabels.get(position));
+            return view;
+        }
     }
 
     private static final class LoadedResult {

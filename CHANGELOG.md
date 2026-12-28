@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.8
+- Add catch-up playback for channels whose M3U entry contains a
+  `catchup-source` template: press LEFT on the main screen to open a panel
+  with dates and 30-minute slots (newest first), then press OK to play.
+- Look-back window defaults to 7 days and honours `catchup-days` when present
+  (clamped to 1..30 days); templates for epoch seconds, Beijing wall time and
+  UTC are supported. BACK returns to the live channel.
+- Channels without a usable `catchup-source` are rejected with a short notice.
+- Add JVM unit checks for template expansion, window boundaries and slot lists.
+
 ## 1.0.7
 - Auto-close the channel list after 10 seconds without any remote input and
   keep playing the current channel. Key presses and category-tab selections

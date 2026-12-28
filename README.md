@@ -6,7 +6,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 
 ![主界面示意图](docs/screenshots/main-screen.png)
 
-> 上图为按 v1.0.6 实际布局参数绘制的界面示意图（非实机截图）。
+> 上图为按 v1.0.6 起的界面布局参数绘制的示意图（非实机截图）；v1.0.8 新增的回看面板未在图中显示。
 
 ---
 
@@ -28,6 +28,11 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
   - 列表顶部为可横向滚动的分类标签（央视 / 山东 / 卫视……），左右键切换分类；
   - 数字键输入频道号，长按 OK 或 MENU/SETTINGS 打开设置；
   - 记住上次播放的频道。
+- **可回看频道支持时移回看**
+  - 主画面按 **左键** 打开当前频道的回看面板（列表内左键仍切换分类）；
+  - 日期 + 30 分钟时段选择，最新时段在最上；可回看窗口按最大可回看时间定，默认 **7 天**，`catchup-days` 优先；
+  - 支持 `catchup-source` 中的 epoch 秒 / 北京时间 / UTC 三类时间占位符模板；
+  - 回看播放中按返回键回到直播；不支持 `catchup-source` 的频道会提示“当前频道不支持回看”。
 - **广泛的协议与格式支持**
   - 基于 LibVLC 3.6.5：HTTP/HTTPS、HLS、RTSP、UDP/RTP 组播与单播等；
   - 播放组播地址时持有 Android `MulticastLock`。
@@ -42,6 +47,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 | 操作 | 作用 |
 |---|---|
 | 上 / 下 或 频道 +/- | 按总频道顺序立即换台，跨分类、头尾循环 |
+| 左键（主画面） | 当前频道支持回看时打开回看面板；不支持时提示 |
 | OK（主画面） | 呼出左侧半透明频道列表；当前直播继续播放 |
 | 上 / 下（列表内） | 移动高亮，不改变正在播放的频道 |
 | OK（列表内） | 播放高亮频道并关闭列表（当前频道只关闭） |
@@ -51,6 +57,16 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 | 长按 OK（约 0.65 秒） | 打开设置 |
 | MENU / SETTINGS | 打开设置 |
 | 数字键（主画面） | 输入总频道号，停顿约 1.2 秒后跳转 |
+
+## 回看（Catch-up）
+
+- 频道带 `catchup-source` 时才可用；可选 `catchup-days="N"` 指定保留天数（1–30），没写时默认按最大可回看窗口 **7 天**；
+- 主画面按 **左键** 打开回看面板，默认选中今天（今天没有完整结束的时段时选昨天），最新时段在最上面：
+  - 上 / 下：选 30 分钟时段；OK：播放所选时段
+  - 左键：更早一天；右键：更近一天（到窗口边界会停住）
+  - 返回：关闭回看面板，不改变正在播放的直播
+- 回看播放时按 **返回** 回到当前频道的直播；按 OK 仍可呼出频道列表；
+- 没有 EPG：只能按日期和固定 30 分钟时段选择，不显示节目名称；回看地址由源站按 `catchup-source` 模板生成，过期时间受源站保留策略限制。
 
 ## 界面预览
 
@@ -75,6 +91,7 @@ A lightweight, bring-your-own-source live TV player for Android TV, written in J
 app/src/main/java/io/github/ycc1918/livetv/
 ├── MainActivity.java      # 主界面、遥控器按键、LibVLC 播放与回调
 ├── Channel.java           # 频道数据模型
+├── Catchup.java           # 回看日期/时段计算与 catchup-source 模板展开
 ├── ChannelAdapter.java    # 频道列表适配器
 ├── M3uParser.java         # M3U 解析与 URL 归一化
 ├── M3uFetcher.java        # HTTP(S) 订阅下载（重定向、超时、编码探测）
@@ -90,8 +107,8 @@ tools/gen_assets.py                # 图标与 TV banner 生成脚本
 ## 下载 APK
 
 - 最新 Release APK：[Releases · TV Live Player](https://github.com/Ycc-1918/tv-live-player/releases/latest)
-- 文件名：`TVLivePlayer-1.0.7.apk`
-- SHA-256：`1CCF5A8C6819E5141EE7BE498EEF9752D0847634F454C499FE9B427796F83533`
+- 文件名：`TVLivePlayer-1.0.8.apk`
+- SHA-256：`21509232E2558E247D8FFE1C964D86E80338E00FA91589EC6CFFDAA4B3BBAB40`
 - 适用：Android TV 5.0+、ARM（`arm64-v8a` / `armeabi-v7a`）
 - 这是干净的公开版，包名 `io.github.ycc1918.livetv`；不包含任何直播源，首次打开需自行导入 M3U / 订阅地址
 
@@ -141,6 +158,7 @@ M3U 解析、地址归一化和输入判断有纯 JVM 冒烟测试（不依赖 A
 ```bash
 javac -encoding UTF-8 -d build/parser-test \
   app/src/main/java/io/github/ycc1918/livetv/Channel.java \
+  app/src/main/java/io/github/ycc1918/livetv/Catchup.java \
   app/src/main/java/io/github/ycc1918/livetv/M3uFetcher.java \
   app/src/main/java/io/github/ycc1918/livetv/M3uParser.java \
   app/src/main/java/io/github/ycc1918/livetv/SourceLoader.java \
@@ -160,7 +178,7 @@ java -cp build/parser-test io.github.ycc1918.livetv.ParserSmokeTest
 ## 已知限制
 
 - 不内置任何频道或直播源，也不包含、不破解运营商加密内容；需要自备合法且可访问的 M3U / 直播地址；
-- 没有 EPG、回看/时移、录制、收藏、搜索、频道级编辑；
+- 没有 EPG 节目单、时移（暂停/倒带）、录制、收藏、搜索、频道级编辑；回看只对带 `catchup-source` 的频道开放，且只能按 30 分钟固定时段选择；
 - 订阅地址保存的是下载后的 M3U 文本，不会定时后台刷新；
 - 无台标图、频道缩略图或列表内小窗试看；
 - 仅支持横屏 Android TV / ARM ABI；
@@ -174,4 +192,4 @@ java -cp build/parser-test io.github.ycc1918.livetv.ParserSmokeTest
 
 ## English overview
 
-TV Live Player is a small Android TV IPTV player written in Java with LibVLC. It accepts M3U/M3U8 playlists from a built-in LAN web page (paste, file upload, or subscription URL), supports HTTP/HLS/RTSP/UDP/RTP, and is designed for D-pad remotes: the OK button opens a 320dp translucent sidebar with scrollable category tabs while the current live stream keeps playing. It fixes several real-device issues around LibVLC URL handling, buffering overlays, and audio-only/black-screen playback. No channels or streams are bundled; use only sources you are authorized to access.
+TV Live Player is a small Android TV IPTV player written in Java with LibVLC. It accepts M3U/M3U8 playlists from a built-in LAN web page (paste, file upload, or subscription URL), supports HTTP/HLS/RTSP/UDP/RTP, and is designed for D-pad remotes: the OK button opens a 320dp translucent sidebar with scrollable category tabs while the current live stream keeps playing. Channels that provide a `catchup-source` template also support catch-up playback: press LEFT on the main screen, pick a date and a 30-minute slot within the available look-back window. It fixes several real-device issues around LibVLC URL handling, buffering overlays, and audio-only/black-screen playback. No channels or streams are bundled; use only sources you are authorized to access.

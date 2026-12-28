@@ -37,6 +37,8 @@ public final class M3uParser {
         String extGroup = null;
         String extUserAgent = null;
         String extReferrer = null;
+        String pendingCatchupSource = null;
+        int pendingCatchupDays = 0;
 
         for (String rawLine : lines) {
             String line = rawLine.trim();
@@ -60,6 +62,13 @@ public final class M3uParser {
                     extGroup = null;
                     extUserAgent = null;
                     extReferrer = null;
+                    pendingCatchupSource = null;
+                    pendingCatchupDays = 0;
+                    String catchupSource = unescapeHtml(attrs.get("catchup-source"));
+                    if (catchupSource != null) {
+                        pendingCatchupSource = emptyToNull(catchupSource.trim());
+                    }
+                    pendingCatchupDays = parsePositiveInt(attrs.get("catchup-days"));
                     pending = true;
                 } else if (line.startsWith("#EXTGRP:")) {
                     if (pending) {
@@ -101,7 +110,8 @@ public final class M3uParser {
             String key = name + "\n" + url;
             if (seen.add(key)) {
                 out.add(new Channel(name, url, group, tagFor(url),
-                        emptyToNull(ua), emptyToNull(referrer), out.size() + 1));
+                        emptyToNull(ua), emptyToNull(referrer), out.size() + 1,
+                        pendingCatchupSource, pendingCatchupDays));
             }
 
             pending = false;
@@ -110,8 +120,19 @@ public final class M3uParser {
             extGroup = null;
             extUserAgent = null;
             extReferrer = null;
+            pendingCatchupSource = null;
+            pendingCatchupDays = 0;
         }
         return out;
+    }
+
+    private static int parsePositiveInt(String value) {
+        if (value == null) return 0;
+        try {
+            return Math.max(0, Integer.parseInt(value.trim()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /** 判断内容是否是单个 HLS 播放列表（而不是 IPTV 的频道清单）。 */

@@ -12,6 +12,7 @@ public final class ParserSmokeTest {
         testNormalize();
         testHlsDetection();
         testSourceLoader();
+        testCatchup();
         System.out.println("ALL PASSED (" + passed + " assertions)");
     }
 
@@ -128,6 +129,62 @@ public final class ParserSmokeTest {
 
         expectIae("http://bad url/x", "bad url rejected");
         expectIae("#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nseg.ts", "pasted HLS rejected");
+    }
+
+    private static void testCatchup() {
+        List<Channel> list = M3uParser.parse(
+                "#EXTM3U\n"
+                        + "#EXTINF:-1 catchup=\"default\" catchup-days=\"3\" group-title=\"央视\" "
+                        + "catchup-source=\"http://example.com/catchup?startTime=${(b)10}&endTime=${(e)10}\",CCTV1\n"
+                        + "http://example.com/live1.m3u8\n"
+                        + "#EXTINF:-1 catchup-source=\"http://example.com/play?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}\",PlaySeek\n"
+                        + "http://example.com/live2.m3u8\n"
+                        + "#EXTINF:-1 catchup-source=\"http://example.com/zte?startTime=${(b)yyyyMMdd'T'HHmmss'.00Z'|-08:00}&endTime=${(e)yyyyMMdd'T'HHmmss'.00Z'|-08:00}\",ZTE\n"
+                        + "http://example.com/live3.m3u8\n"
+                        + "#EXTINF:-1 catchup-source=\"http://example.com/unknown?t=${(b)yyyy-MM-dd}\",Unknown\n"
+                        + "http://example.com/live4.m3u8\n"
+                        + "#EXTINF:-1,NoCatchup\n"
+                        + "http://example.com/live5.m3u8\n");
+        check(list.size() == 5, "catchup list size");
+        Channel epoch = list.get(0);
+        check(Catchup.supports(epoch), "epoch catchup supported");
+        check(Catchup.days(epoch) == 3, "catchup-days honoured");
+        check("http://example.com/catchup?startTime=1700000000&endTime=1700000300"
+                        .equals(Catchup.buildUrl(epoch, 1700000000000L, 1700000300000L)),
+                "epoch template expanded");
+
+        long start = java.time.Instant.parse("2026-12-28T12:00:00Z").toEpochMilli();
+        long end = start + 1800000L;
+        Channel playseek = list.get(1);
+        check(Catchup.supports(playseek), "playseek supported");
+        check("http://example.com/play?playseek=20261228200000-20261228203000"
+                        .equals(Catchup.buildUrl(playseek, start, end)),
+                "playseek uses Beijing wall time, got " + Catchup.buildUrl(playseek, start, end));
+        Channel zte = list.get(2);
+        check(Catchup.supports(zte), "zte supported");
+        check("http://example.com/zte?startTime=20261228T120000.00Z&endTime=20261228T123000.00Z"
+                        .equals(Catchup.buildUrl(zte, start, end)),
+                "zte uses UTC time, got " + Catchup.buildUrl(zte, start, end));
+        check(!Catchup.supports(list.get(3)), "unknown placeholder unsupported");
+        check(Catchup.buildUrl(list.get(3), start, end) == null, "unknown template returns null");
+        check(!Catchup.supports(list.get(4)), "no catchup-source unsupported");
+        check(Catchup.days(list.get(4)) == Catchup.DEFAULT_DAYS, "default catchup days");
+
+        long now = java.time.Instant.parse("2026-12-28T13:45:00Z").toEpochMilli();
+        check("2026-12-28 00:00".equals(Catchup.formatBeijing(Catchup.startOfDay(now), "yyyy-MM-dd HH:mm")),
+                "Beijing day start");
+        List<long[]> today = Catchup.slotsForDay(Catchup.dayStart(now, 0), now, 7);
+        check(today.size() == 43, "today 43 complete slots, got " + today.size());
+        check("21:00".equals(Catchup.formatBeijing(today.get(0)[0], "HH:mm")), "today latest slot first");
+        check("00:00".equals(Catchup.formatBeijing(today.get(today.size() - 1)[0], "HH:mm")), "today oldest slot last");
+        check("21:00 – 21:30".equals(Catchup.slotLabel(today.get(0)[0], today.get(0)[1])), "slot label uses dash");
+        List<long[]> yesterday = Catchup.slotsForDay(Catchup.dayStart(now, 1), now, 7);
+        check(yesterday.size() == 48, "full past day has 48 slots, got " + yesterday.size());
+        List<long[]> boundary = Catchup.slotsForDay(Catchup.dayStart(now, 2), now, 2);
+        check(boundary.size() == 4, "2-day window boundary filters earlier slots, got " + boundary.size());
+        check("23:30".equals(Catchup.formatBeijing(boundary.get(0)[0], "HH:mm")), "boundary newest slot");
+        check("22:00".equals(Catchup.formatBeijing(boundary.get(boundary.size() - 1)[0], "HH:mm")), "boundary oldest slot");
+        check(Catchup.dateLabel(Catchup.dayStart(now, 0), 0).endsWith("今天"), "today label");
     }
 
     private static void expectIae(String input, String msg) {
